@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/workspace/app-shell";
 import { auth } from "@/lib/auth";
 import { getDefaultRouteForRole } from "@/lib/config/navigation";
-import { getOrCreatePatientForUser } from "@/lib/services/patient";
+import { getPortalPatient } from "@/lib/services/patient";
 
 export const instant = false;
 
@@ -31,14 +31,14 @@ export default async function PatientLayout({ children }: { children: ReactNode 
 
   if (session.user.role !== "patient")
     redirect(getDefaultRouteForRole(session.user.role));
-  await getOrCreatePatientForUser(session.user.id);
+  const { fullName } = await getPortalPatient(session.user.id);
   return (
     <AppShell
       role="patient"
       user={{
-        name: session.user.name,
+        name: fullName,
         detail: "Patient",
-        initials: getInitials(session.user.name),
+        initials: getInitials(fullName),
       }}
     >
       {children}

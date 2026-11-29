@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { bookAppointmentSchema } from "@/lib/schemas/booking";
+import { patientBirthDateSchema, patientPhoneSchema } from "@/lib/schemas/patient-update";
 import type { QueueStatus } from "@/lib/schemas/queue";
 
 const optionalText = (maxLength: number) =>
@@ -10,25 +11,19 @@ const optionalText = (maxLength: number) =>
     .optional()
     .transform((value) => value || undefined);
 
-const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date of birth must be in YYYY-MM-DD format")
-  .refine((value) => {
-    const parsed = new Date(`${value}T00:00:00.000Z`);
-    return (
-      Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
-    );
-  }, "Date of birth must be a real calendar date");
+const optionalPhone = patientPhoneSchema
+  .optional()
+  .transform((value) => value || undefined);
 
 export const createWalkInPatientSchema = z
   .object({
     fullName: z.string().trim().min(1, "Full name is required").max(120),
-    phone: optionalText(24),
-    dateOfBirth: isoDate.optional(),
+    phone: optionalPhone,
+    dateOfBirth: patientBirthDateSchema.optional(),
     gender: optionalText(40),
     address: optionalText(240),
     emergencyContactName: optionalText(120),
-    emergencyContactPhone: optionalText(24),
+    emergencyContactPhone: optionalPhone,
     /** A receptionist may continue after reviewing an exact duplicate warning. */
     confirmDuplicate: z.boolean().optional().default(false),
   })

@@ -1,8 +1,10 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Shield, Lock, KeyRound } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PatientProfileForm } from "@/components/patient/patient-profile";
+import { savePatientDetails } from "@/lib/patient-profile";
 import type { PatientProfile } from "@/lib/schemas/patient-update";
 import { PatientPasswordDialog } from "@/components/patient/patient-password-dialog";
 import { StatusBadge } from "@/components/patient/patient-shared";
@@ -11,6 +13,7 @@ export function PatientProfileSettings({
 }: {
   initialProfile: PatientProfile;
 }) {
+  const router = useRouter();
   const [profile, setProfile] = useState(initialProfile);
   const verified = profile.emailVerified;
   return (
@@ -19,20 +22,14 @@ export function PatientProfileSettings({
         <PatientProfileForm
           profile={profile}
           onSave={async (changes) => {
-            const response = await fetch("/api/patient/profile", {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(changes),
-            });
-            const data: {
-              patient?: Omit<PatientProfile, "email" | "emailVerified">;
-              error?: string;
-            } | null = await response.json().catch(() => null);
-            if (!response.ok || !data?.patient)
-              throw new Error(data?.error ?? "Unable to save your profile.");
-            const updated = { ...profile, ...data.patient };
+            const result = await savePatientDetails<
+              Omit<PatientProfile, "email" | "emailVerified">
+            >("/api/patient/profile", changes);
+            if ("error" in result) return result;
+            const updated = { ...profile, ...result.patient };
             setProfile(updated);
-            return updated;
+            if (updated.fullName !== profile.fullName) router.refresh();
+            return { patient: updated };
           }}
         />
       </Card>
