@@ -45,6 +45,7 @@ export const receptionBookingSchema = bookAppointmentSchema.strict();
 export const receptionAppointmentSearchSchema = z.object({
   q: z.string().trim().max(120).default(""),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
+  doctorId: z.uuid().optional(),
 });
 
 export type ReceptionAppointmentSearch = z.infer<typeof receptionAppointmentSearchSchema>;
@@ -64,6 +65,8 @@ export type ReceptionAppointmentSearchResponse = {
   appointments: ReceptionAppointment[];
   hasMore: boolean;
 };
+
+export type ReceptionAppointmentDoctor = { id: string; name: string };
 
 export type CreateWalkInPatientInput = z.infer<typeof createWalkInPatientSchema>;
 

@@ -67,4 +67,4 @@ Reference: startup conditions follow the [Docker Compose startup-order documenta
 
 ## Local checks and deployment status
 
-The local Next.js production build generated standalone output. The Linux image, service startup, migrations in Compose, and fresh-install journey still require verification. The checked-in Next.js version, 16.4.0, carries a known security advisory and needs a patched release before public deployment.
+The local Next.js production build generated standalone output. The Linux image, service startup, migrations in Compose, and fresh-install journey still require verification. Next.js 16.4.6 addresses the security advisories affecting the previously pinned version, 16.4.0.

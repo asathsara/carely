@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/workspace/workspace-ui";
+import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import type {
   ReceptionPatientDetails,
   ReceptionPatientSummary,
@@ -52,7 +53,7 @@ export function PatientRegistration() {
   const [selected, setSelected] = useState<ReceptionPatientDetails | null>(null);
   const [searchError, setSearchError] = useState("");
   const [registrationError, setRegistrationError] = useState("");
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"search" | "register" | null>(null);
   const [duplicateCandidates, setDuplicateCandidates] = useState<
     ReceptionPatientSummary[]
   >([]);
@@ -60,6 +61,8 @@ export function PatientRegistration() {
     null
   );
   const [created, setCreated] = useState<ReceptionPatientSummary | null>(null);
+  const isSearching = pending === "search";
+  const isRegistering = pending === "register";
 
   function continueWith(patientId: string) {
     router.push(`/reception/channeling?patientId=${encodeURIComponent(patientId)}`);
@@ -87,8 +90,8 @@ export function PatientRegistration() {
   async function find(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const term = query.trim();
-    if (!term) return;
-    setPending(true);
+    if (!term || pending) return;
+    setPending("search");
     setSearchError("");
     setSelected(null);
     try {
@@ -110,7 +113,7 @@ export function PatientRegistration() {
         cause instanceof Error ? cause.message : "Unable to search patients."
       );
     } finally {
-      setPending(false);
+      setPending(null);
     }
   }
 
@@ -125,7 +128,8 @@ export function PatientRegistration() {
   }
 
   async function register(values: RegistrationValues, confirmDuplicate = false) {
-    setPending(true);
+    if (pending) return;
+    setPending("register");
     setRegistrationError("");
     try {
       const response = await fetch("/api/reception/patients", {
@@ -155,7 +159,7 @@ export function PatientRegistration() {
         cause instanceof Error ? cause.message : "Unable to register patient."
       );
     } finally {
-      setPending(false);
+      setPending(null);
     }
   }
 
@@ -187,8 +191,8 @@ export function PatientRegistration() {
             required
           />
         </div>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Searching..." : "Find patient"}
+        <Button type="submit" disabled={pending !== null}>
+          {isSearching ? "Searching…" : "Find patient"}
         </Button>
       </form>
       {searchError && (
@@ -198,7 +202,9 @@ export function PatientRegistration() {
       )}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Panel title="Existing patient">
-          {selected ? (
+          {isSearching ? (
+            <LoadingRows label="Searching patient records…" count={2} />
+          ) : selected ? (
             <Card className="bg-secondary border-0 p-4">
               <div className="flex items-start gap-3">
                 <Avatar alt={selected.fullName} fallback={initials(selected.fullName)} />
@@ -299,15 +305,21 @@ export function PatientRegistration() {
                 {registrationError}
               </p>
             )}
-            <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
-              {pending ? "Saving..." : "Register walk-in"}
+            <Button
+              type="submit"
+              className="w-full sm:w-auto"
+              disabled={pending !== null}
+            >
+              {isRegistering ? "Saving…" : "Register walk-in"}
             </Button>
           </form>
         </Panel>
       </div>
       <Dialog
         open={duplicateCandidates.length > 0}
-        onOpenChange={() => setDuplicateCandidates([])}
+        onOpenChange={(open) => {
+          if (!open && !isRegistering) setDuplicateCandidates([]);
+        }}
       >
         <DialogContent>
           <DialogHeader>
@@ -334,14 +346,14 @@ export function PatientRegistration() {
             ))}
           </div>
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" disabled={pending} />}>
+            <DialogClose render={<Button variant="outline" disabled={isRegistering} />}>
               Go back
             </DialogClose>
             <Button
-              disabled={pending || !registrationDraft}
+              disabled={isRegistering || !registrationDraft}
               onClick={() => registrationDraft && void register(registrationDraft, true)}
             >
-              Create new record
+              {isRegistering ? "Saving…" : "Create new record"}
             </Button>
           </DialogFooter>
         </DialogContent>

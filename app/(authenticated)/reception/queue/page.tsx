@@ -11,7 +11,7 @@ export default function QueueManagementPage() {
       <PageTitle
         eyebrow="Front desk"
         title="Hospital Queue Management"
-        description="Live view of every doctor queue and wait time across the hospital."
+        description="View bookings and check-ins by doctor and date."
       />
       <QueueManagement />
     </>
