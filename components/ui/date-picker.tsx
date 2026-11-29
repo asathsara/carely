@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CalendarDays } from "lucide-react";
+import { TZDate, useDayPicker, type DropdownProps } from "react-day-picker";
 import { enGB } from "react-day-picker/locale";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -11,9 +12,65 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { colomboNow } from "@/lib/clinic-time";
 import { formatPatientDate } from "@/lib/patient-appointments";
 import { cn } from "@/lib/utils";
+
+function calendarDate(date: string) {
+  return new TZDate(`${date}T00:00:00Z`, "UTC");
+}
+
+function CalendarSelect({
+  unit,
+  value,
+  options = [],
+  disabled,
+  "aria-label": label,
+}: DropdownProps & { unit: "month" | "year" }) {
+  const { months, goToMonth } = useDayPicker();
+
+  return (
+    <Select
+      value={typeof value === "number" ? value : null}
+      items={options}
+      disabled={disabled}
+      onValueChange={(nextValue) => {
+        if (nextValue === null) return;
+        const month = new TZDate(months[0].date, "UTC");
+        month.setUTCDate(1);
+        if (unit === "month") month.setUTCMonth(nextValue);
+        else month.setUTCFullYear(nextValue);
+        goToMonth(month);
+      }}
+    >
+      <SelectTrigger aria-label={label} className="min-h-10 gap-2 px-2.5 sm:min-h-10">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function CalendarMonthSelect(props: DropdownProps) {
+  return <CalendarSelect {...props} unit="month" />;
+}
+
+function CalendarYearSelect(props: DropdownProps) {
+  return <CalendarSelect {...props} unit="year" />;
+}
 
 export function DatePicker({
   id,
@@ -38,9 +95,9 @@ export function DatePicker({
 }) {
   const [open, setOpen] = useState(false);
   const todayKey = colomboNow().date;
-  const today = new Date(`${todayKey}T00:00:00Z`);
-  const latest = maxDate ? new Date(`${maxDate}T00:00:00Z`) : undefined;
-  const selected = value ? new Date(`${value}T00:00:00Z`) : undefined;
+  const today = calendarDate(todayKey);
+  const latest = maxDate ? calendarDate(maxDate) : undefined;
+  const selected = value ? calendarDate(value) : undefined;
   const firstYear = Math.min(
     today.getUTCFullYear() - 120,
     selected?.getUTCFullYear() ?? Infinity
@@ -88,14 +145,16 @@ export function DatePicker({
               selected && (!maxDate || value <= maxDate) ? selected : (latest ?? today)
             }
             selected={selected}
-            startMonth={new Date(`${String(firstYear).padStart(4, "0")}-01-01T00:00:00Z`)}
+            startMonth={calendarDate(`${String(firstYear).padStart(4, "0")}-01-01`)}
             endMonth={latest}
             disabled={latest ? { after: latest } : undefined}
+            components={{
+              MonthsDropdown: CalendarMonthSelect,
+              YearsDropdown: CalendarYearSelect,
+            }}
             classNames={{
               month_caption: "mb-2 flex justify-center",
-              dropdowns: "flex flex-wrap gap-2",
-              dropdown: "bg-card rounded-md border px-2 py-1.5 text-sm",
-              caption_label: "hidden",
+              dropdowns: "grid w-full grid-cols-[minmax(0,1fr)_5.5rem] gap-2",
             }}
             onSelect={(day) => {
               onChange(day.toISOString().slice(0, 10));
