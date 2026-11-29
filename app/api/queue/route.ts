@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { AuthError, requireRole } from "@/lib/auth-guard";
+import { colomboNow } from "@/lib/clinic-time";
 import { queueQuerySchema } from "@/lib/schemas/queue";
 import { getStaffQueue } from "@/lib/services/queue";
 import { ServiceError } from "@/lib/services/service-error";
@@ -14,20 +15,24 @@ export async function GET(request: Request) {
       request.headers
     );
     const url = new URL(request.url);
+    const isReceptionist = session.user.role === "receptionist";
     const parsed = queueQuerySchema.safeParse({
       doctorId: url.searchParams.get("doctorId"),
-      date: url.searchParams.get("date"),
+      date: url.searchParams.get("date") ?? (isReceptionist ? colomboNow().date : null),
     });
     if (!parsed.success)
       return NextResponse.json(
         { error: "Provide a doctor ID and date." },
         { status: 400, headers }
       );
-    const entries = await getStaffQueue({
+    const queue = await getStaffQueue({
       ...parsed.data,
       actor: { userId: session.user.id, role: session.user.role },
     });
-    return NextResponse.json({ entries }, { headers });
+    return NextResponse.json(
+      isReceptionist ? { ...queue, date: parsed.data.date } : { entries: queue.entries },
+      { headers }
+    );
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof AuthError || error instanceof ServiceError) {
