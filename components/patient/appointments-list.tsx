@@ -64,7 +64,7 @@ export function AppointmentsList({
               </p>
             )}
             <Link href="/patient/book" className={buttonVariants({ variant: "outline" })}>
-              Find another doctor
+              Book an appointment
             </Link>
           </>
         ) : (

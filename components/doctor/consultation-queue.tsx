@@ -8,7 +8,7 @@ import { Panel } from "@/components/workspace/workspace-ui";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import { queueStatusLabels } from "@/lib/constants/ui";
-import { formatPatientDate } from "@/lib/patient-appointments";
+import { formatPatientDate, formatSession } from "@/lib/patient-appointments";
 import type {
   DoctorConsultationEntry,
   DoctorConsultationQueueResponse,
@@ -113,6 +113,9 @@ export function ConsultationQueue() {
               </p>
               <p className="text-muted-foreground mt-1 text-sm">
                 {entry.patient.patientNo}
+                {entry.sessionStartTime && entry.sessionEndTime
+                  ? ` · ${formatSession(entry.sessionStartTime, entry.sessionEndTime)}`
+                  : ""}
               </p>
               <Badge className="mt-2">{queueStatusLabels[entry.status]}</Badge>
               {entry.status === "with_doctor" && !entry.hasClinicalNote && (

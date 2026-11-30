@@ -27,6 +27,8 @@ export async function getPatientVisitSummary(appointmentId: string, actor: Actor
       encounterId: encounter.id,
       date: appointment.appointmentDate,
       appointmentNo: appointment.appointmentNo,
+      sessionStartTime: appointment.sessionStartTime,
+      sessionEndTime: appointment.sessionEndTime,
       doctorName: user.name,
     })
     .from(encounter)

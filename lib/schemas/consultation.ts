@@ -28,6 +28,8 @@ export type DoctorConsultationEntry = {
   queueEntryId: string;
   encounterId: string;
   appointmentNo: number;
+  sessionStartTime: string | null;
+  sessionEndTime: string | null;
   status: QueueStatus;
   checkedInAt: string;
   hasClinicalNote: boolean;

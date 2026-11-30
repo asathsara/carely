@@ -8,6 +8,7 @@ import { SelectField } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadingFields, LoadingRows } from "@/components/workspace/loading-skeleton";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
+import { formatSession } from "@/lib/patient-appointments";
 import type { DoctorConsultationQueueResponse } from "@/lib/schemas/consultation";
 import type { ClinicalNotesResponse } from "@/lib/schemas/clinical-note";
 import { PrescriptionForm } from "./prescription-form";
@@ -127,7 +128,11 @@ export function ClinicalRecordWorkspace() {
               placeholder="Select an active consultation"
               items={active.map((entry) => ({
                 value: entry.encounterId,
-                label: `#${entry.appointmentNo} · ${entry.patient.fullName}`,
+                label:
+                  `#${entry.appointmentNo} · ${entry.patient.fullName}` +
+                  (entry.sessionStartTime && entry.sessionEndTime
+                    ? ` · ${formatSession(entry.sessionStartTime, entry.sessionEndTime)}`
+                    : ""),
               }))}
               value={selectedEncounterId || null}
               disabled={pending}

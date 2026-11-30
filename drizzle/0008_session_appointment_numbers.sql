@@ -1,0 +1,3 @@
+ALTER TABLE "appointment" DROP CONSTRAINT "appointment_doctor_date_no_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "appointment_legacy_doctor_date_no_unique" ON "appointment" USING btree ("doctor_id","appointment_date","appointment_no") WHERE "appointment"."availability_id" is null;--> statement-breakpoint
+ALTER TABLE "appointment" ADD CONSTRAINT "appointment_session_date_no_unique" UNIQUE("availability_id","appointment_date","appointment_no");

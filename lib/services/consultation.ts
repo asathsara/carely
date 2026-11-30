@@ -40,6 +40,8 @@ export async function getDoctorConsultationQueue(
       queueEntryId: queueEntry.id,
       encounterId: encounter.id,
       appointmentNo: appointment.appointmentNo,
+      sessionStartTime: appointment.sessionStartTime,
+      sessionEndTime: appointment.sessionEndTime,
       status: queueEntry.status,
       checkedInAt: queueEntry.checkedInAt,
       hasClinicalNote: sql<boolean>`exists (select 1 from ${clinicalNote} where ${clinicalNote.encounterId} = ${encounter.id})`,

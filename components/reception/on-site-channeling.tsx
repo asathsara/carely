@@ -217,12 +217,9 @@ export function OnSiteChanneling() {
       });
       const data: BookAppointmentResult = await response.json();
       if (!response.ok || !data.success || !data.appointment) {
-        if (data.code === "APPOINTMENT_ALREADY_BOOKED") {
-          setOpenDates((dates) => dates.filter(({ date }) => date !== session.date));
-          setBookedDates((dates) => [...new Set([...dates, session.date])].sort());
-          setSelectedSession("");
-        } else if (
+        if (
           [
+            "APPOINTMENT_ALREADY_BOOKED",
             "SESSION_CHANGED",
             "SESSION_FULL",
             "SESSION_ENDED",
@@ -460,7 +457,7 @@ export function OnSiteChanneling() {
                 <div key={date} className="bg-muted rounded-md border p-3 text-sm">
                   <p className="font-medium">{formatPatientDate(date)}</p>
                   <p className="text-muted-foreground text-xs">
-                    Already booked for this patient
+                    Patient already booked. No other sessions available.
                   </p>
                 </div>
               ))}

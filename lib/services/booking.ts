@@ -43,7 +43,7 @@ function isTokenConflict(error: unknown): boolean {
     "code" in error &&
     error.code === "23505" &&
     "constraint_name" in error &&
-    error.constraint_name === "appointment_doctor_date_no_unique"
+    error.constraint_name === "appointment_session_date_no_unique"
   ) {
     return true;
   }
@@ -188,13 +188,16 @@ export async function bookAppointment(
         const [totals] = await tx
           .select({
             alreadyBooked: sql<boolean>`count(*) filter (
-              where ${appointment.patientId} = ${patientId} and ${appointment.status} <> 'cancelled'
+              where ${appointment.patientId} = ${patientId}
+                and ${appointment.availabilityId} = ${availability.id}
+                and ${appointment.status} <> 'cancelled'
             ) > 0`,
             activeCount: sql<number>`count(*) filter (
               where ${appointment.availabilityId} = ${availability.id} and ${appointment.status} <> 'cancelled'
             )`.mapWith(Number),
-            lastNumber:
-              sql<number>`coalesce(max(${appointment.appointmentNo}), 0)`.mapWith(Number),
+            lastNumber: sql<number>`coalesce(max(${appointment.appointmentNo}) filter (
+              where ${appointment.availabilityId} = ${availability.id}
+            ), 0)`.mapWith(Number),
           })
           .from(appointment)
           .where(
@@ -204,8 +207,8 @@ export async function bookAppointment(
           return failure(
             "APPOINTMENT_ALREADY_BOOKED",
             actor.role === "patient"
-              ? "You already have an appointment with this doctor on this date."
-              : "This patient already has an appointment with this doctor on this date.",
+              ? "You already have an appointment in this clinic session."
+              : "This patient already has an appointment in this clinic session.",
             409
           );
         }
@@ -338,13 +341,15 @@ export async function getOpenDatesForDoctor(
   const unavailableDates: OpenDatesResponse["unavailableDates"] = [];
   for (const day of window) {
     const dayCounts = byDate.get(day.date) ?? [];
-    if (dayCounts.some((count) => count.alreadyBooked)) {
-      unavailableDates.push({ date: day.date, status: "already_booked" });
-      continue;
-    }
     const daySessions = byWeekday.get(day.dayOfWeek);
     if (!daySessions) continue;
-    const openSessions = daySessions.filter((session) =>
+    const bookedSessionIds = new Set(
+      dayCounts.filter((count) => count.alreadyBooked).map((count) => count.sessionId)
+    );
+    const unbookedSessions = daySessions.filter(
+      (session) => !bookedSessionIds.has(session.id)
+    );
+    const openSessions = unbookedSessions.filter((session) =>
       isClinicDateOpen(day.date, session.endTime, now)
     );
     const bookable = openSessions.flatMap((session) => {
@@ -369,7 +374,11 @@ export async function getOpenDatesForDoctor(
     else
       unavailableDates.push({
         date: day.date,
-        status: openSessions.length ? "full" : "ended",
+        status: openSessions.length
+          ? "full"
+          : unbookedSessions.length < daySessions.length
+            ? "already_booked"
+            : "ended",
       });
   }
 

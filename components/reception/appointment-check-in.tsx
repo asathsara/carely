@@ -16,7 +16,7 @@ import {
 import { PageTitle, Panel } from "@/components/workspace/workspace-ui";
 import { LoadingRows, SkeletonRows } from "@/components/workspace/loading-skeleton";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
-import { formatPatientDate } from "@/lib/patient-appointments";
+import { formatPatientDate, formatSession } from "@/lib/patient-appointments";
 import { cancelAppointmentSchema } from "@/lib/schemas/booking";
 import type {
   ReceptionAppointmentDoctor,
@@ -235,6 +235,9 @@ export function AppointmentCheckIn() {
                 </span>
                 <span className="text-muted-foreground mt-1 block text-xs">
                   {item.patientNo} · {item.doctorName} · {bookingStatus(item)}
+                  {item.startTime && item.endTime
+                    ? ` · ${formatSession(item.startTime, item.endTime)}`
+                    : ""}
                 </span>
               </button>
             ))}

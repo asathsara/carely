@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { PageTitle, Panel } from "@/components/workspace/workspace-ui";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import { requireRole } from "@/lib/auth-guard";
-import { formatPatientDate } from "@/lib/patient-appointments";
+import { formatPatientDate, formatSession } from "@/lib/patient-appointments";
 import { getPatientVisitSummary } from "@/lib/services/patient-visit";
 
 type VisitParams = Promise<{ id: string }>;
@@ -21,7 +21,12 @@ async function PatientVisitSummary({ params }: { params: VisitParams }) {
     <>
       <PageTitle
         title="Visit summary"
-        description={`${visit.doctorName} · ${formatPatientDate(visit.date)} · Appointment #${visit.appointmentNo}`}
+        description={
+          `${visit.doctorName} · ${formatPatientDate(visit.date)} · Appointment #${visit.appointmentNo}` +
+          (visit.sessionStartTime && visit.sessionEndTime
+            ? ` · ${formatSession(visit.sessionStartTime, visit.sessionEndTime)}`
+            : "")
+        }
         action={
           <Link
             href="/patient/appointments?view=past"

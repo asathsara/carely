@@ -112,14 +112,14 @@ describe("Booking capacity", () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it("books the selected session and saves its hours with the appointment", async () => {
+  it("starts an empty session at number 1 and saves its hours with the appointment", async () => {
     const { values, where, selections } = prepare(0, {
       sessions: [laterSession],
-      lastNumber: 3,
+      lastNumber: 0,
     });
     const response = await bookAppointment({ ...input, sessionId: laterSession.id });
 
-    expect(response).toMatchObject({ success: true, appointmentNo: 4 });
+    expect(response).toMatchObject({ success: true, appointmentNo: 1 });
     expect(values).toHaveBeenCalledWith(
       expect.objectContaining({
         availabilityId: laterSession.id,
@@ -129,8 +129,15 @@ describe("Booking capacity", () => {
     );
     const dialect = new PgDialect();
     expect(dialect.sqlToQuery(where.mock.calls[3][0]).params).toContain(laterSession.id);
-    const { activeCount } = selections.mock.calls[4][0];
+    const { activeCount, alreadyBooked, lastNumber } = selections.mock.calls[4][0];
     expect(dialect.sqlToQuery(activeCount)).toMatchObject({
+      params: [laterSession.id],
+    });
+    const duplicateCheck = dialect.sqlToQuery(alreadyBooked);
+    expect(duplicateCheck.sql).toContain('"appointment"."availability_id" = $2');
+    expect(duplicateCheck.params).toEqual([input.patientId, laterSession.id]);
+    expect(dialect.sqlToQuery(lastNumber)).toMatchObject({
+      sql: expect.stringContaining('"appointment"."availability_id" = $1'),
       params: [laterSession.id],
     });
   });
@@ -161,11 +168,15 @@ describe("Booking capacity", () => {
   });
 
   it.each(["patient", "receptionist"])(
-    "rejects a duplicate booking by a %s before inserting an appointment",
+    "rejects a duplicate booking for the same session by a %s",
     async (role) => {
       const { insert } = prepare(1, { alreadyBooked: true, role });
       await expect(
-        bookAppointment({ ...input, actor: { ...input.actor, role } })
+        bookAppointment({
+          ...input,
+          sessionId: clinicSession.id,
+          actor: { ...input.actor, role },
+        })
       ).resolves.toMatchObject({
         success: false,
         statusCode: 409,
@@ -200,46 +211,54 @@ describe("Daily clinic sessions", () => {
     ).toBe(true);
   });
 
-  it("keeps the date open when one session is full and another has capacity", async () => {
-    const rows = [
-      [
-        {
-          isActive: true,
-          banned: false,
-          role: "doctor",
-          name: "Dr. Test",
-          specialtyName: null,
-        },
-      ],
-      [clinicSession, laterSession],
-      [
-        {
-          date: input.date,
-          sessionId: clinicSession.id,
-          bookedCount: 2,
-          alreadyBooked: false,
-        },
-      ],
-    ];
-    mocks.select.mockImplementation(() => {
-      const query = Object.assign(Promise.resolve(rows.shift() ?? []), {
-        from: () => query,
-        where: () => query,
-        limit: () => query,
-        innerJoin: () => query,
-        leftJoin: () => query,
-        orderBy: () => query,
-        groupBy: () => query,
+  it.each([
+    { reason: "full", bookedCount: 2, alreadyBooked: false },
+    { reason: "already booked by the patient", bookedCount: 1, alreadyBooked: true },
+  ])(
+    "keeps the other session available when one is $reason",
+    async ({ bookedCount, alreadyBooked }) => {
+      const rows = [
+        [
+          {
+            isActive: true,
+            banned: false,
+            role: "doctor",
+            name: "Dr. Test",
+            specialtyName: null,
+          },
+        ],
+        [clinicSession, laterSession],
+        [
+          {
+            date: input.date,
+            sessionId: clinicSession.id,
+            bookedCount,
+            alreadyBooked,
+          },
+        ],
+      ];
+      mocks.select.mockImplementation(() => {
+        const query = Object.assign(Promise.resolve(rows.shift() ?? []), {
+          from: () => query,
+          where: () => query,
+          limit: () => query,
+          innerJoin: () => query,
+          leftJoin: () => query,
+          orderBy: () => query,
+          groupBy: () => query,
+        });
+        return query;
       });
-      return query;
-    });
 
-    const result = await getOpenDatesForDoctor(input.doctorId);
-    expect(result.dates.filter(({ date }) => date === input.date)).toMatchObject([
-      { sessionId: laterSession.id, availableCount: 2 },
-    ]);
-    expect(result.unavailableDates.some(({ date }) => date === input.date)).toBe(false);
-  });
+      const result = await getOpenDatesForDoctor(input.doctorId, {
+        patientId: input.patientId,
+      });
+      expect(result.dates.filter(({ date }) => date === input.date)).toMatchObject([
+        { sessionId: laterSession.id, availableCount: 2 },
+      ]);
+      expect(result.unavailableDates.some(({ date }) => date === input.date)).toBe(false);
+    }
+  );
 });
 
 describe("Booking with a visit reason", () => {

@@ -1,3 +1,4 @@
+import { isNull } from "drizzle-orm";
 import {
   date,
   index,
@@ -8,6 +9,7 @@ import {
   time,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
@@ -49,11 +51,14 @@ export const appointment = pgTable(
   },
   (table) => [
     index("appointment_patient_date_idx").on(table.patientId, table.appointmentDate),
-    unique("appointment_doctor_date_no_unique").on(
-      table.doctorId,
+    unique("appointment_session_date_no_unique").on(
+      table.availabilityId,
       table.appointmentDate,
       table.appointmentNo
     ),
+    uniqueIndex("appointment_legacy_doctor_date_no_unique")
+      .on(table.doctorId, table.appointmentDate, table.appointmentNo)
+      .where(isNull(table.availabilityId)),
   ]
 );
 

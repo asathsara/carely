@@ -103,9 +103,6 @@ export function AppointmentBooking({
         setError(result.error ?? "Unable to book. Please try again.");
         setOpen(false);
         setSessionId(null);
-        if (result.code === "APPOINTMENT_ALREADY_BOOKED") {
-          setDate("");
-        }
         refreshDates();
         return;
       }
@@ -190,7 +187,7 @@ export function AppointmentBooking({
           {!availability.dates.length && (
             <p className="text-muted-foreground text-sm">
               {hasBookedDate
-                ? "You already have a booking with this doctor. There are no other open dates in the next 14 days."
+                ? "You already have a booking with this doctor. No other sessions are available in the next 14 days."
                 : "No sessions are open in the next 14 days. Try another doctor or contact reception."}
             </p>
           )}
