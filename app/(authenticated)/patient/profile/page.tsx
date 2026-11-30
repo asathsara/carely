@@ -22,7 +22,6 @@ export default function PatientProfilePage() {
   return (
     <>
       <PageTitle
-        eyebrow="Account"
         title="Profile & settings"
         description="Keep your contact details accurate and manage your hospital account security."
         action={

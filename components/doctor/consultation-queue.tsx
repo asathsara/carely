@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/workspace/workspace-ui";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
+import { formatPatientDate } from "@/lib/patient-appointments";
 import type {
   DoctorConsultationEntry,
   DoctorConsultationQueueResponse,
@@ -64,13 +65,23 @@ export function ConsultationQueue() {
     <Panel
       title="Today’s consultation queue"
       action={
-        <Button
-          variant="outline"
-          onClick={() => void refresh()}
-          disabled={pending !== null}
-        >
-          Refresh
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {data && (
+            <time
+              dateTime={data.date}
+              className="text-muted-foreground text-sm whitespace-nowrap"
+            >
+              {formatPatientDate(data.date)}
+            </time>
+          )}
+          <Button
+            variant="outline"
+            onClick={() => void refresh()}
+            disabled={pending !== null}
+          >
+            Refresh
+          </Button>
+        </div>
       }
     >
       {feedback && (

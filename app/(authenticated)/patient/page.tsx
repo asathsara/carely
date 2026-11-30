@@ -6,7 +6,6 @@ import { LoadingDashboard } from "@/components/workspace/loading-skeleton";
 import { formatPatientDate } from "@/lib/patient-appointments";
 import { requireRole } from "@/lib/auth-guard";
 import { getPatientAppointments } from "@/lib/services/patient-booking";
-import { getPortalPatient } from "@/lib/services/patient";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FactCard, StatusBadge } from "@/components/patient/patient-shared";
@@ -22,18 +21,16 @@ const prescriptionDate = new Intl.DateTimeFormat("en-LK", {
 
 async function PatientDashboard() {
   const session = await requireRole("patient");
-  const [appointments, { latest, pendingCount }, { fullName }] = await Promise.all([
+  const [appointments, { latest, pendingCount }] = await Promise.all([
     getPatientAppointments(session.user.id),
     getPatientPrescriptionSummary({ userId: session.user.id, role: session.user.role }),
-    getPortalPatient(session.user.id),
   ]);
   const upcoming = appointments.filter((item) => item.isUpcoming);
   const next = upcoming[0];
   return (
     <>
       <PageTitle
-        eyebrow="Overview"
-        title={`Welcome, ${fullName.trim().split(/\s+/)[0] || "patient"}`}
+        title="Dashboard"
         description="Manage your appointments, queue status, and prescriptions from one place."
         action={
           <Image
@@ -122,7 +119,6 @@ async function PatientDashboard() {
           {
             label: "Upcoming appointments",
             val: String(upcoming.length),
-            status: next ? formatPatientDate(next.date) : "Book a visit",
           },
           {
             label: "Awaiting pharmacy dispensing",
@@ -134,13 +130,13 @@ async function PatientDashboard() {
             val: session.user.emailVerified ? "Verified" : "Unverified",
             status: "Patient account",
           },
-        ].map((item, index) => (
+        ].map((item) => (
           <Card key={item.label} className="min-h-28 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
                 {item.label}
               </p>
-              <StatusBadge tone={index ? "green" : "blue"}>{item.status}</StatusBadge>
+              {item.status && <StatusBadge tone="green">{item.status}</StatusBadge>}
             </div>
             <p className="mt-2 text-2xl font-bold">{item.val}</p>
           </Card>

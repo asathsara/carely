@@ -18,7 +18,7 @@ export default async function NurseLayout({ children }: { children: ReactNode })
       .slice(0, 2)
       .toUpperCase() || "NR";
   return (
-    <AppShell role="nurse" user={{ name: session.user.name, detail: "Nurse", initials }}>
+    <AppShell role="nurse" user={{ name: session.user.name, initials }}>
       {children}
     </AppShell>
   );

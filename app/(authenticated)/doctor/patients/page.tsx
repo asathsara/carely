@@ -244,7 +244,6 @@ export default function DoctorPatientsPage({ searchParams }: DoctorPatientsProps
   return (
     <>
       <PageTitle
-        eyebrow="Clinical workspace"
         title="Patients"
         description="Review completed visits for patients in your care."
       />

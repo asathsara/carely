@@ -63,7 +63,6 @@ export default function PatientQueuePage() {
   return (
     <>
       <PageTitle
-        eyebrow="Live status"
         title="Live queue"
         description="Review your next appointment and check in with reception when you arrive."
         action={

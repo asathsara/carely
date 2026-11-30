@@ -8,11 +8,11 @@ const headers = { "Cache-Control": "no-store" };
 export async function GET(request: Request) {
   try {
     const session = await requireRole("doctor", request.headers);
-    const entries = await getDoctorConsultationQueue({
+    const queue = await getDoctorConsultationQueue({
       userId: session.user.id,
       role: session.user.role,
     });
-    return NextResponse.json({ entries }, { headers });
+    return NextResponse.json(queue, { headers });
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof AuthError || error instanceof ServiceError) {

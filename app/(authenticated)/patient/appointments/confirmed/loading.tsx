@@ -6,7 +6,6 @@ export default function Loading() {
   return (
     <>
       <PageTitle
-        eyebrow="Appointments"
         title="Appointment details"
         description="Keep your reference and appointment number for reception."
       />

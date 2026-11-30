@@ -19,7 +19,6 @@ export default function PatientAppointmentsPage() {
   return (
     <>
       <PageTitle
-        eyebrow="My care"
         title="Appointments"
         description="Review your bookings, appointment numbers, and history."
       />

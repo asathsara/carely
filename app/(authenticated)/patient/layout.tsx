@@ -37,7 +37,6 @@ export default async function PatientLayout({ children }: { children: ReactNode 
       role="patient"
       user={{
         name: fullName,
-        detail: "Patient",
         initials: getInitials(fullName),
       }}
     >

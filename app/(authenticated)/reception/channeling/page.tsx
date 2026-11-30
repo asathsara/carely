@@ -11,7 +11,6 @@ export default function OnSiteChannelingPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Front desk"
         title="On-site Channeling"
         description="Assign a walk-in patient to an available doctor slot."
       />

@@ -21,7 +21,7 @@ import {
 
 export type NavItem = { href: string; icon: LucideIcon; label: string };
 
-export const roleNavigation: Record<string, NavItem[]> = {
+export const roleNavigation = {
   patient: [
     { label: "Dashboard", href: "/patient", icon: LayoutDashboard },
     { label: "Find a Doctor", href: "/patient/book", icon: Search },
@@ -60,7 +60,7 @@ export const roleNavigation: Record<string, NavItem[]> = {
     { label: "Audit Trail", href: "/admin/audit", icon: ScrollText },
     { label: "Doctor Finder", href: "/admin/doctor-finder", icon: Search },
   ],
-};
+} satisfies Record<string, NavItem[]>;
 
 export function getDefaultRouteForRole(role?: string | null): string {
   switch (role) {

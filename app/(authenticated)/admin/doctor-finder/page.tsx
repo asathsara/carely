@@ -9,7 +9,6 @@ export default function AdminDoctorFinderPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Administration"
         title="Doctor Finder"
         description="Assign visit reasons to each doctor."
       />

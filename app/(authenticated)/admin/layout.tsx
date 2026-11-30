@@ -32,7 +32,6 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       role="admin"
       user={{
         name: session.user.name || "System Admin",
-        detail: "Administrator",
         initials: getInitials(session.user.name || "System Admin"),
       }}
     >

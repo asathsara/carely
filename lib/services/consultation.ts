@@ -13,7 +13,7 @@ import {
   completeConsultationParamsSchema,
   type OpenedConsultation,
   type CompletedConsultation,
-  type DoctorConsultationEntry,
+  type DoctorConsultationQueueResponse,
 } from "@/lib/schemas/consultation";
 import { assertActiveActor, isTreatingDoctor, type Actor } from "./access-policy";
 import { recordAudit } from "./audit";
@@ -23,7 +23,7 @@ import { ServiceError } from "./service-error";
 
 export async function getDoctorConsultationQueue(
   actor: Actor
-): Promise<DoctorConsultationEntry[]> {
+): Promise<DoctorConsultationQueueResponse> {
   if (actor.role !== "doctor") throw new ServiceError("Forbidden.", 403, "FORBIDDEN");
   await assertActiveActor(actor);
   const [profile] = await db
@@ -33,6 +33,7 @@ export async function getDoctorConsultationQueue(
     .limit(1);
   if (!profile)
     throw new ServiceError("Doctor profile is unavailable.", 404, "NOT_FOUND");
+  const { date } = colomboNow();
   const rows = await db
     .select({
       queueEntryId: queueEntry.id,
@@ -52,16 +53,19 @@ export async function getDoctorConsultationQueue(
     .where(
       and(
         eq(appointment.doctorId, profile.id),
-        eq(appointment.appointmentDate, colomboNow().date),
+        eq(appointment.appointmentDate, date),
         eq(appointment.status, "booked")
       )
     )
     .orderBy(asc(queueEntry.checkedInAt), asc(queueEntry.id));
-  return rows.map(({ patientId, patientNo, patientName, checkedInAt, ...row }) => ({
-    ...row,
-    checkedInAt: checkedInAt.toISOString(),
-    patient: { id: patientId, patientNo, fullName: patientName },
-  }));
+  return {
+    date,
+    entries: rows.map(({ patientId, patientNo, patientName, checkedInAt, ...row }) => ({
+      ...row,
+      checkedInAt: checkedInAt.toISOString(),
+      patient: { id: patientId, patientNo, fullName: patientName },
+    })),
+  };
 }
 
 export async function openConsultation(input: {
