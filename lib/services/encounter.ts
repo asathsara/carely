@@ -61,7 +61,7 @@ export async function getOrCreateEncounter(
       .select({ status: queueEntry.status })
       .from(queueEntry)
       .where(eq(queueEntry.appointmentId, appointmentId));
-    if (!entry || entry.status !== "waiting") {
+    if (entry?.status !== "waiting" && entry?.status !== "intake_skipped") {
       throw new ServiceError(
         "Check in the appointment before creating its encounter.",
         409,

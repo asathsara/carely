@@ -28,21 +28,24 @@ The [booking service](../lib/services/booking.ts) locks the availability row and
 
 - `/reception/register` uses `POST /api/reception/patients` and `GET /api/reception/patients/search?q=…` to register and find patients.
 - `/reception/appointments` uses receptionist-only `GET /api/reception/appointments`. Search today's paged results by booking reference, appointment number, patient identifier, or name.
-- Confirm arrival with `POST /api/queue/check-in` and `{ "appointmentId": "…" }`. The service locks the booked appointment, verifies that it is dated today in Colombo, and creates or reuses the queue entry and encounter in one transaction.
-- `/reception/queue` shows the live queue by doctor and date. `/patient/queue` uses `GET /api/patient/queue` for the patient's own position and status. The queue orders visits by check-in time and uses the entry ID to break ties.
+- At check-in, reception selects **Nurse first** or **Direct to doctor**, then tells the patient where to go. `POST /api/queue/check-in` accepts an `appointmentId` and a `destination` of `nurse` or `doctor`. Requests that omit `destination` use the nurse route. The service locks today's booking and creates or reuses its queue entry and encounter in one transaction. Retries use the saved queue entry.
+- `/reception/queue` shows the live queue by doctor and date. `/patient/queue` uses `GET /api/patient/queue` to show where to go next. The doctor queue position covers visits ready for or in consultation, ordered by check-in time with the entry ID as a tiebreaker.
 
 The [queue schema](../lib/schemas/queue.ts) defines allowed transitions. The [queue service](../lib/services/queue.ts) rechecks the actor and expected state before a change.
 
 ## Intake, consultation, and history
 
-The queue progresses through `waiting` → `intake_done` → `with_doctor` → `completed`. Clinical writes use the shared appointment → encounter → queue lock order.
+- **Nurse first** follows `waiting` → `intake_done` → `with_doctor` → `completed`.
+- **Direct to doctor** starts at `intake_skipped` → `with_doctor` → `completed`.
+
+Clinical writes use the shared appointment → encounter → queue lock order.
 
 | Screen or API | Behavior |
 | --- | --- |
 | `/nurse/vitals` and `GET /api/nurse/queue` | Shows today's waiting visits. The selected visit can be opened with an `encounterId` in the URL. |
 | `POST /api/encounters/:id/intake` | Validates `vitals`, `complaint`, and `preliminaryNote`. It saves the measurements and observations, advances the queue, and records audit events in one transaction. |
 | `/doctor` and `GET /api/doctor/queue` | Shows the active doctor's own checked-in appointments for today. |
-| `POST /api/doctor/queue/:entryId/open` | Only the treating doctor can open an intake-complete visit. The request body can be empty or `{}`. |
+| `POST /api/doctor/queue/:entryId/open` | Only the treating doctor can open a visit routed directly to the doctor or a visit with completed nurse intake. The request body can be empty or `{}`. |
 | `GET /api/doctor/visits/:queueEntryId` | Returns the treating doctor's authorized view of intake, vitals, and clinical notes. |
 | `POST /api/encounters/:id/notes` and `POST /api/encounters/:id/prescriptions` | Saves a clinical note or prescription while the encounter is writable by the treating doctor. |
 | `POST /api/encounters/:id/complete` | Requires a clinical note on the encounter. It completes the encounter and queue entry in one transaction. The request body can be empty or `{}`. |
@@ -70,6 +73,6 @@ Intake requires at least one measurement and both text fields. The [intake schem
 
 ## Manual release walkthrough
 
-Use synthetic accounts and a separate test database. Set up an active doctor with a clinic session and a mapped visit reason, plus medicines and stock. Walk a booking through patient signup, reception check-in, nurse intake, doctor consultation and prescription, patient prescription viewing, and pharmacy dispensing. Verify the live queue and audit entries, permissions for each role, stock-shortage rollback, and duplicate-dispense rejection. Record the tested revision, environment, and actual results.
+Use synthetic accounts and a separate test database. Set up an active doctor with a clinic session and a mapped visit reason, plus medicines and stock. Walk one booking through **Nurse first** and one through **Direct to doctor**. Check the patient directions and confirm that the doctor can open the direct visit at check-in and the nurse-routed visit after intake. Continue through prescriptions and pharmacy dispensing. Verify the audit entries, role permissions, stock-shortage rollback, and duplicate-dispense rejection. Record the tested revision, environment, and actual results.
 
 The [test guide](testing.md) describes the current automated suite. The [recovery plan](Carely%20Overdue%20Sprint%20Recovery%20Plan.md) retains the original acceptance checklist.

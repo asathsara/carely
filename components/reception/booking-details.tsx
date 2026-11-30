@@ -14,8 +14,15 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog";
+import { queueDirections, queueStatusLabels } from "@/lib/constants/ui";
 import { appointmentStatus, formatPatientDate } from "@/lib/patient-appointments";
+import type { CheckInRequest, QueueStatus } from "@/lib/schemas/queue";
 import type { ReceptionAppointment } from "@/lib/schemas/reception";
+
+const destinations = [
+  { value: "nurse", label: "Nurse first" },
+  { value: "doctor", label: "Direct to doctor" },
+] as const;
 
 export function bookingStatus(
   booking: Pick<ReceptionAppointment, "status" | "queueStatus">
@@ -33,27 +40,31 @@ export function BookingDetails({
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  const [checkedIn, setCheckedIn] = useState(false);
+  const [destination, setDestination] = useState<CheckInRequest["destination"]>();
+  const [checkedInStatus, setCheckedInStatus] = useState<QueueStatus | null>(null);
   const [cancelled, setCancelled] = useState(false);
   const [error, setError] = useState("");
-  const canCheckIn =
-    booking.status === "booked" && !booking.queueStatus && !checkedIn && !cancelled;
+  const queueStatus = booking.queueStatus ?? checkedInStatus;
+  const canCheckIn = booking.status === "booked" && !queueStatus && !cancelled;
 
   async function checkIn() {
-    if (pending || !canCheckIn) return;
+    if (pending || !canCheckIn || !destination) return;
     setPending(true);
     setError("");
     try {
       const response = await fetch("/api/queue/check-in", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ appointmentId: booking.id }),
+        body: JSON.stringify({ appointmentId: booking.id, destination }),
       });
-      if (!response.ok) {
-        const body = (await response.json()) as { error?: string };
+      const body = (await response.json()) as {
+        entry?: { status: QueueStatus };
+        error?: string;
+      };
+      if (!response.ok || !body.entry) {
         throw new Error(body.error ?? "Unable to check in this appointment.");
       }
-      setCheckedIn(true);
+      setCheckedInStatus(body.entry.status);
       setOpen(false);
       await onUpdated();
     } catch (cause) {
@@ -70,7 +81,7 @@ export function BookingDetails({
       <Badge>
         {bookingStatus({
           status: cancelled ? "cancelled" : booking.status,
-          queueStatus: checkedIn ? "waiting" : booking.queueStatus,
+          queueStatus,
         })}
       </Badge>
       <h3 className="mt-4 font-semibold">
@@ -85,8 +96,19 @@ export function BookingDetails({
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {canCheckIn && (
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger render={<Button size="sm" />}>Check in patient</DialogTrigger>
+          <Dialog
+            open={open}
+            onOpenChange={(nextOpen) => {
+              if (nextOpen) {
+                setDestination(undefined);
+                setError("");
+              }
+              setOpen(nextOpen);
+            }}
+          >
+            <DialogTrigger render={<Button size="sm" disabled={pending} />}>
+              Check in patient
+            </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Check in patient</DialogTitle>
@@ -95,6 +117,25 @@ export function BookingDetails({
                   appointment #{booking.appointmentNo}.
                 </DialogDescription>
               </DialogHeader>
+              <fieldset disabled={pending} className="space-y-2">
+                <legend className="mb-2 text-sm font-medium">Send patient to</legend>
+                {destinations.map(({ value, label }) => (
+                  <label
+                    key={value}
+                    className="flex items-center gap-2 rounded-md border p-3 text-sm"
+                  >
+                    <input
+                      type="radio"
+                      name={`check-in-${booking.id}`}
+                      value={value}
+                      checked={destination === value}
+                      onChange={() => setDestination(value)}
+                      className="accent-primary"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
               {error && (
                 <p role="alert" className="text-destructive text-sm">
                   {error}
@@ -104,14 +145,14 @@ export function BookingDetails({
                 <DialogClose render={<Button variant="outline" disabled={pending} />}>
                   Cancel
                 </DialogClose>
-                <Button disabled={pending} onClick={() => void checkIn()}>
+                <Button disabled={pending || !destination} onClick={() => void checkIn()}>
                   {pending ? "Checking in..." : "Confirm check-in"}
                 </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
         )}
-        {booking.canCancel && !checkedIn && !cancelled && !pending && (
+        {booking.canCancel && !queueStatus && !cancelled && !pending && (
           <CancelAppointmentDialog
             booking={booking}
             onCancelled={() => {
@@ -121,9 +162,9 @@ export function BookingDetails({
           />
         )}
       </div>
-      {checkedIn && (
+      {queueStatus && !cancelled && (
         <p role="status" className="text-primary mt-4 text-sm">
-          Patient added to the live queue.
+          {queueDirections[queueStatus] ?? queueStatusLabels[queueStatus]}
         </p>
       )}
       {cancelled && (

@@ -15,6 +15,7 @@ import {
   type CompletedConsultation,
   type DoctorConsultationQueueResponse,
 } from "@/lib/schemas/consultation";
+import { isConsultationReady } from "@/lib/schemas/queue";
 import { assertActiveActor, isTreatingDoctor, type Actor } from "./access-policy";
 import { recordAudit } from "./audit";
 import { transitionQueueEntry } from "./queue";
@@ -125,17 +126,16 @@ export async function openConsultation(input: {
       .where(eq(queueEntry.id, input.entryId))
       .for("update");
     if (!entry) throw new ServiceError("Queue entry not found.", 404, "NOT_FOUND");
-    if (entry.status !== "intake_done") {
+    if (!isConsultationReady(entry.status)) {
       throw new ServiceError(
-        "Complete intake before opening a consultation; an opened visit cannot be reopened.",
+        "This visit is not ready for consultation.",
         409,
         "INVALID_WORKFLOW_STATE"
       );
     }
 
-    // Opening must check intake_done directly: assertEncounterWritable expects with_doctor.
     const opened = await transitionQueueEntry(
-      { entryId: entry.id, from: "intake_done", to: "with_doctor", actor: input.actor },
+      { entryId: entry.id, from: entry.status, to: "with_doctor", actor: input.actor },
       tx
     );
     if (!opened.calledAt) throw new Error("Consultation opening timestamp is missing.");
@@ -144,7 +144,7 @@ export async function openConsultation(input: {
       action: consultationActions.opened,
       targetType: "encounter",
       targetId: visit.id,
-      metadata: { fromStatus: "intake_done", toStatus: "with_doctor" },
+      metadata: { fromStatus: entry.status, toStatus: "with_doctor" },
     });
     return {
       encounterId: visit.id,
