@@ -11,14 +11,28 @@ import {
   cancelAppointmentSchema,
   type PatientAppointmentView,
   type PatientDoctorOption,
+  type PatientDoctorSearchOption,
 } from "@/lib/schemas/booking";
 import { BookingServiceError } from "@/lib/services/booking";
 
 export async function getPatientDoctors(): Promise<PatientDoctorOption[]> {
+  const doctors = await getPatientDoctorSearchOptions();
+  return doctors.map(({ id, name, specialtyName, consultationFee }) => ({
+    id,
+    name,
+    specialtyName,
+    consultationFee,
+  }));
+}
+
+export async function getPatientDoctorSearchOptions(): Promise<
+  PatientDoctorSearchOption[]
+> {
   return db
     .select({
       id: doctor.id,
       name: user.name,
+      specialtyId: doctor.specialtyId,
       specialtyName: specialty.name,
       consultationFee: doctor.consultationFee,
     })

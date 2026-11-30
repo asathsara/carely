@@ -58,7 +58,7 @@ export const roleNavigation = {
     { label: "Specialties", href: "/admin/specialties", icon: Stethoscope },
     { label: "System Settings", href: "/admin/settings", icon: Settings },
     { label: "Audit Trail", href: "/admin/audit", icon: ScrollText },
-    { label: "Doctor Finder", href: "/admin/doctor-finder", icon: Search },
+    { label: "Visit Reasons", href: "/admin/doctor-finder", icon: ClipboardPlus },
   ],
 } satisfies Record<string, NavItem[]>;
 
