@@ -55,7 +55,7 @@ Intake requires at least one measurement and both text fields. The [intake schem
 
 ## Prescriptions and pharmacy
 
-- Doctors can prescribe an active catalogue item or type an outside-catalogue medicine. Each item uses exactly one source. See the [prescription schema](../lib/schemas/prescription.ts).
+- Doctors can search the catalogue or type a medicine name. They enter the dose, schedule, duration, and quantity to dispense, and can add instructions. See the [prescription schema](../lib/schemas/prescription.ts).
 - Patients can open a completed visit from **Appointments → Past** to read the doctor’s visit notes and see medicines for that visit. **Prescriptions** groups medicines by visit.
 - `/pharmacy` and `/pharmacy/stock` use the [medicine and batch API](../app/api/pharmacy/medicines/) for live catalogue management and stock receipt.
 - `/pharmacy/prescriptions` reads a prescription by ID with `GET /api/prescriptions/:id` and submits dispensing with `POST /api/pharmacy/prescriptions/:id/dispense`.
