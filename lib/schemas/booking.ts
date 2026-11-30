@@ -99,6 +99,7 @@ export interface PatientAppointmentView {
   id: string;
   doctorId: string;
   doctorName: string;
+  patientNo: string;
   specialtyName: string | null;
   date: string;
   appointmentNo: number;
@@ -108,5 +109,6 @@ export interface PatientAppointmentView {
   endTime: string | null;
   isCheckedIn: boolean;
   isUpcoming: boolean;
+  hasVisitSummary: boolean;
   canCancel: boolean;
 }

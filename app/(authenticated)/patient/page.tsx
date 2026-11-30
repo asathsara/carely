@@ -61,7 +61,7 @@ async function PatientDashboard() {
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 <FactCard label="Date" value={formatPatientDate(next.date)} />
                 <FactCard label="Appointment number" value={`#${next.appointmentNo}`} />
-                <FactCard label="Reference" value={next.id} />
+                <FactCard label="Patient number" value={next.patientNo} />
               </div>
               <div className="mt-4 flex flex-wrap gap-2.5">
                 <Link
@@ -195,7 +195,7 @@ async function PatientDashboard() {
                 items={latest.items.slice(0, 2).map((item) => ({
                   title: [item.name, item.strength].filter(Boolean).join(" "),
                   subtitle: `${item.dosage} · ${item.frequency}`,
-                  meta: "RX",
+                  meta: `${item.durationDays} ${item.durationDays === 1 ? "day" : "days"}`,
                 }))}
               />
               <Link

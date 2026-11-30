@@ -27,7 +27,7 @@ async function PatientQueueContent() {
           <StepGuide
             number="01"
             title="Go to reception"
-            copy="Show your appointment reference or hospital patient ID to check in."
+            copy="Give reception your patient number when you check in."
           />
           <StepGuide
             number="02"

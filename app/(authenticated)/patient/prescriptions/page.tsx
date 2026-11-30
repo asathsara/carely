@@ -1,16 +1,14 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { VisitPrescriptions } from "@/components/patient/visit-prescriptions";
+import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingSkeleton, SkeletonRows } from "@/components/workspace/loading-skeleton";
-import { PageTitle } from "@/components/workspace/workspace-ui";
+import { PageTitle, Panel } from "@/components/workspace/workspace-ui";
 import { requireRole } from "@/lib/auth-guard";
+import { formatPatientDate, visitSummaryHref } from "@/lib/patient-appointments";
 import { getPatientPrescriptions } from "@/lib/services/prescription";
-
-const issuedAt = new Intl.DateTimeFormat("en-LK", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Asia/Colombo",
-});
 
 const prescriptionCardClassName = "rounded-xl border p-5";
 
@@ -45,37 +43,33 @@ async function PatientPrescriptions() {
       />
     );
   }
+  const visits = Map.groupBy(items, (item) => item.encounterId);
 
   return (
     <div className="space-y-5">
-      {items.map((p) => (
-        <section key={p.id} className={prescriptionCardClassName}>
-          <h2 className="font-semibold">Prescription</h2>
-          <p className="text-muted-foreground text-sm break-all">
-            Prescription ID {p.id}
-          </p>
-          <p className="text-muted-foreground text-sm">
-            Issued {issuedAt.format(new Date(p.createdAt))}
-          </p>
-          {p.items.map((i) => (
-            <article key={i.id} className="bg-muted mt-3 rounded-md p-3">
-              <p className="font-medium">
-                {i.name}
-                {i.strength && ` ${i.strength}`}
-              </p>
-              {i.medicineId === null && (
-                <p className="text-muted-foreground text-sm">
-                  Outside catalogue · Buy outside the hospital pharmacy
-                </p>
-              )}
-              <p className="text-sm">
-                {i.dosage} · {i.frequency} · {i.durationDays} days · Qty {i.quantity}
-              </p>
-              {i.instructions && <p className="text-sm">{i.instructions}</p>}
-            </article>
-          ))}
-        </section>
-      ))}
+      {Array.from(visits, ([id, prescriptions]) => {
+        const visit = prescriptions[0];
+        return (
+          <Panel key={id} title={visit.doctorName}>
+            <p className="text-muted-foreground mb-4 text-sm">
+              {formatPatientDate(visit.visitDate)} · Appointment #{visit.appointmentNo}
+            </p>
+            <VisitPrescriptions prescriptions={prescriptions} />
+            {visit.hasVisitSummary && (
+              <Link
+                href={visitSummaryHref(visit.appointmentId)}
+                className={buttonVariants({
+                  variant: "outline",
+                  size: "sm",
+                  className: "mt-4",
+                })}
+              >
+                View visit summary
+              </Link>
+            )}
+          </Panel>
+        );
+      })}
     </div>
   );
 }

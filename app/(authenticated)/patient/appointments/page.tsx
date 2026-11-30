@@ -6,16 +6,34 @@ import { requireRole } from "@/lib/auth-guard";
 import { getPatientAppointments } from "@/lib/services/patient-booking";
 import { getHospitalContact } from "@/lib/services/settings";
 
-async function PatientAppointments() {
+type AppointmentSearchParams = Promise<{ view?: string | string[] }>;
+
+async function PatientAppointments({
+  searchParams,
+}: {
+  searchParams: AppointmentSearchParams;
+}) {
   const session = await requireRole("patient");
-  const [appointments, hospital] = await Promise.all([
+  const [appointments, hospital, { view }] = await Promise.all([
     getPatientAppointments(session.user.id),
     getHospitalContact(),
+    searchParams,
   ]);
-  return <AppointmentsList appointments={appointments} hospitalPhone={hospital.phone} />;
+  return (
+    <AppointmentsList
+      appointments={appointments}
+      hospitalPhone={hospital.phone}
+      initialHistory={view === "past"}
+      key={view === "past" ? "past" : "upcoming"}
+    />
+  );
 }
 
-export default function PatientAppointmentsPage() {
+export default function PatientAppointmentsPage({
+  searchParams,
+}: {
+  searchParams: AppointmentSearchParams;
+}) {
   return (
     <>
       <PageTitle
@@ -23,7 +41,7 @@ export default function PatientAppointmentsPage() {
         description="Review your bookings, appointment numbers, and history."
       />
       <Suspense fallback={<AppointmentsSkeleton />}>
-        <PatientAppointments />
+        <PatientAppointments searchParams={searchParams} />
       </Suspense>
     </>
   );

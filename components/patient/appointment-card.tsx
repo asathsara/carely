@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogTrigger,
@@ -10,11 +11,12 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { FactCard, StatusBadge } from "@/components/patient/patient-shared";
+import { StatusBadge } from "@/components/patient/patient-shared";
 import {
   appointmentStatus,
   formatPatientDate,
   formatSession,
+  visitSummaryHref,
 } from "@/lib/patient-appointments";
 import type { PatientAppointmentView } from "@/lib/schemas/booking";
 
@@ -69,14 +71,26 @@ export function AppointmentCard({
       <p className="text-sm font-medium">
         {formatPatientDate(appointment.date)} · Appointment #{appointment.appointmentNo}
       </p>
-      <p className="text-muted-foreground text-sm">
-        Clinic hours: {formatSession(appointment.startTime, appointment.endTime)}
-      </p>
-      <p className="text-muted-foreground text-xs break-all">
-        Reference {appointment.id}
-      </p>
-      {appointment.feeAmount && (
+      {appointment.isUpcoming && (
+        <>
+          <p className="text-muted-foreground text-sm">
+            Clinic hours: {formatSession(appointment.startTime, appointment.endTime)}
+          </p>
+          <p className="text-muted-foreground text-sm">
+            Patient number {appointment.patientNo}
+          </p>
+        </>
+      )}
+      {appointment.isUpcoming && appointment.feeAmount && (
         <p className="text-sm">Consultation fee: LKR {appointment.feeAmount}</p>
+      )}
+      {appointment.hasVisitSummary && (
+        <Link
+          href={visitSummaryHref(appointment.id)}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          View visit summary
+        </Link>
       )}
       {appointment.canCancel && !appointment.isCheckedIn && (
         <Dialog
@@ -96,7 +110,6 @@ export function AppointmentCard({
                 {appointment.doctorName} on {formatPatientDate(appointment.date)}?
               </DialogDescription>
             </DialogHeader>
-            <FactCard label="Reference" value={appointment.id} />
             {error && (
               <p role="alert" className="text-destructive text-sm">
                 {error}

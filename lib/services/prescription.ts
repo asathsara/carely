@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm";
 import { colomboNow } from "@/lib/clinic-time";
 import { db } from "@/lib/db";
+import { appointment } from "@/lib/db/schema/appointment";
 import { user } from "@/lib/db/schema/auth";
 import { doctor } from "@/lib/db/schema/doctor";
 import { medicine } from "@/lib/db/schema/medicine";
@@ -30,6 +31,7 @@ import {
   type CreatePrescriptionInput,
   type DispensingEligibility,
   type PharmacistPrescriptionView,
+  type PatientPrescriptionView,
   type PrescriptionCatalogueResponse,
   type PrescriptionItemView,
   type PrescriptionView,
@@ -69,9 +71,13 @@ function toPrescriptionView(
   };
 }
 
-async function getItems(prescriptionId: string): Promise<PrescriptionItemView[]> {
-  return db
+async function getItemsByPrescription(prescriptionIds: string[]) {
+  const items = new Map<string, PrescriptionItemView[]>();
+  if (!prescriptionIds.length) return items;
+
+  const rows = await db
     .select({
+      prescriptionId: prescriptionItem.prescriptionId,
       id: prescriptionItem.id,
       medicineId: prescriptionItem.medicineId,
       name: sql<string>`coalesce(${prescriptionItem.medicineName}, ${medicine.name})`,
@@ -85,8 +91,19 @@ async function getItems(prescriptionId: string): Promise<PrescriptionItemView[]>
     })
     .from(prescriptionItem)
     .leftJoin(medicine, eq(prescriptionItem.medicineId, medicine.id))
-    .where(eq(prescriptionItem.prescriptionId, prescriptionId))
+    .where(inArray(prescriptionItem.prescriptionId, prescriptionIds))
     .orderBy(asc(prescriptionItem.id));
+
+  for (const { prescriptionId, ...item } of rows) {
+    const list = items.get(prescriptionId);
+    if (list) list.push(item);
+    else items.set(prescriptionId, [item]);
+  }
+  return items;
+}
+
+async function getItems(prescriptionId: string) {
+  return (await getItemsByPrescription([prescriptionId])).get(prescriptionId) ?? [];
 }
 
 async function getDispensingEligibility(
@@ -322,7 +339,10 @@ export async function getPatientPrescriptionSummary(actor: Actor) {
   };
 }
 
-export async function getPatientPrescriptions(actor: Actor): Promise<PrescriptionView[]> {
+export async function getPatientPrescriptions(
+  actor: Actor,
+  encounterId?: string
+): Promise<PatientPrescriptionView[]> {
   const profile = await findPatientPrescriptionOwner(actor);
   if (!profile) throw new ServiceError("Patient record not found.", 404, "NOT_FOUND");
   const headers = await db
@@ -330,14 +350,52 @@ export async function getPatientPrescriptions(actor: Actor): Promise<Prescriptio
       id: prescription.id,
       encounterId: prescription.encounterId,
       doctorId: prescription.doctorId,
+      doctorName: user.name,
+      visitDate: appointment.appointmentDate,
+      appointmentId: appointment.id,
+      appointmentNo: appointment.appointmentNo,
+      hasVisitSummary: sql<boolean>`${encounter.status} = 'completed' and ${appointment.status} <> 'cancelled'`,
       status: prescription.status,
       createdAt: prescription.createdAt,
     })
     .from(prescription)
     .innerJoin(encounter, eq(prescription.encounterId, encounter.id))
-    .where(eq(encounter.patientId, profile.id))
-    .orderBy(asc(prescription.createdAt), asc(prescription.id));
-  return Promise.all(
-    headers.map(async (header) => toPrescriptionView(header, await getItems(header.id)))
+    .innerJoin(
+      appointment,
+      and(
+        eq(appointment.id, encounter.appointmentId),
+        eq(appointment.patientId, profile.id)
+      )
+    )
+    .innerJoin(doctor, eq(prescription.doctorId, doctor.id))
+    .innerJoin(user, eq(doctor.userId, user.id))
+    .where(
+      and(
+        eq(encounter.patientId, profile.id),
+        encounterId ? eq(encounter.id, encounterId) : undefined
+      )
+    )
+    .orderBy(
+      desc(appointment.appointmentDate),
+      desc(prescription.createdAt),
+      desc(prescription.id)
+    );
+  const items = await getItemsByPrescription(headers.map(({ id }) => id));
+  return headers.map(
+    ({
+      doctorName,
+      visitDate,
+      appointmentId,
+      appointmentNo,
+      hasVisitSummary,
+      ...header
+    }) => ({
+      ...toPrescriptionView(header, items.get(header.id) ?? []),
+      doctorName,
+      visitDate,
+      appointmentId,
+      appointmentNo,
+      hasVisitSummary,
+    })
   );
 }

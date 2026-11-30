@@ -48,7 +48,7 @@ Clinical writes use the shared appointment → encounter → queue lock order.
 | `POST /api/doctor/queue/:entryId/open` | Only the treating doctor can open a visit routed directly to the doctor or a visit with completed nurse intake. The request body can be empty or `{}`. |
 | `GET /api/doctor/visits/:queueEntryId` | Returns the treating doctor's authorized view of intake, vitals, and clinical notes. |
 | `POST /api/encounters/:id/notes` and `POST /api/encounters/:id/prescriptions` | Saves a clinical note or prescription while the encounter is writable by the treating doctor. |
-| `POST /api/encounters/:id/complete` | Requires a clinical note on the encounter. It completes the encounter and queue entry in one transaction. The request body can be empty or `{}`. |
+| `POST /api/encounters/:id/complete` | Requires a visit note and completes the encounter and queue entry in one transaction. The signed-in patient can read the visit notes after completion. |
 | `/doctor/patients` and `GET /api/doctor/patients/:patientId/history` | The page lists patients in the doctor's care. Completed visit history includes recorded vitals, notes, and prescriptions. |
 
 Intake requires at least one measurement and both text fields. The [intake schema](../lib/schemas/intake.ts) defines measurement and field bounds. After handoff, a nurse can reload their own same-day receipt, which shows only the encounter ID and recorded time. The doctor workspace covers consultation and the later clinical workflow.
@@ -56,7 +56,7 @@ Intake requires at least one measurement and both text fields. The [intake schem
 ## Prescriptions and pharmacy
 
 - Doctors can prescribe an active catalogue item or type an outside-catalogue medicine. Each item uses exactly one source. See the [prescription schema](../lib/schemas/prescription.ts).
-- `/patient/prescriptions` calls `GET /api/patient/prescriptions`. The patient dashboard shows the latest prescription, prescriptions awaiting pharmacy dispensing, and the account's email verification status.
+- Patients can open a completed visit from **Appointments → Past** to read the doctor’s visit notes and see medicines for that visit. **Prescriptions** groups medicines by visit.
 - `/pharmacy` and `/pharmacy/stock` use the [medicine and batch API](../app/api/pharmacy/medicines/) for live catalogue management and stock receipt.
 - `/pharmacy/prescriptions` reads a prescription by ID with `GET /api/prescriptions/:id` and submits dispensing with `POST /api/pharmacy/prescriptions/:id/dispense`.
 - Dispensing consumes eligible, unexpired stock from the earliest-expiring batches first. It records the dispense and updates stock, prescription status, and audit together. Insufficient stock rolls back the transaction. Outside-catalogue items consume no stock. A prescription with no catalogue items has nothing to dispense.

@@ -95,9 +95,6 @@ export function BookingDetails({
         {booking.doctorName} · {formatPatientDate(booking.date)}
       </p>
       <p className="mt-2 text-sm">Appointment #{booking.appointmentNo}</p>
-      <p className="text-muted-foreground mt-1 text-xs break-all">
-        Reference {booking.id}
-      </p>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {canCheckIn && (
           <Dialog

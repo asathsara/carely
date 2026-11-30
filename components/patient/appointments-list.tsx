@@ -11,11 +11,13 @@ import type { PatientAppointmentView } from "@/lib/schemas/booking";
 export function AppointmentsList({
   appointments,
   hospitalPhone,
+  initialHistory,
 }: {
   appointments: PatientAppointmentView[];
   hospitalPhone: string | null;
+  initialHistory: boolean;
 }) {
-  const [history, setHistory] = useState(false);
+  const [history, setHistory] = useState(initialHistory);
   const { data, refresh } = useVisiblePolling<{ appointments: PatientAppointmentView[] }>(
     "/api/patient/appointments",
     10_000
@@ -56,10 +58,11 @@ export function AppointmentsList({
                 onUpdated={refresh}
               />
             ))}
-            <p className="text-muted-foreground text-sm">
-              Keep your patient number and appointment reference for reception. For help
-              changing a booking, contact reception.
-            </p>
+            {!history && (
+              <p className="text-muted-foreground text-sm">
+                Give reception your patient number when you check in.
+              </p>
+            )}
             <Link href="/patient/book" className={buttonVariants({ variant: "outline" })}>
               Find another doctor
             </Link>

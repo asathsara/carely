@@ -64,6 +64,14 @@ export type PrescriptionItemView = {
   instructions: string | null;
 };
 export type PrescriptionView = CreatedPrescription & { items: PrescriptionItemView[] };
+export type PatientPrescriptionView = PrescriptionView & {
+  appointmentId: string;
+  doctorName: string;
+  visitDate: string;
+  appointmentNo: number;
+  hasVisitSummary: boolean;
+};
+
 export type DispensingEligibility =
   | { status: "ready" | "dispensed" | "empty" }
   | { status: "insufficient_stock"; shortMedicines: string[] };
@@ -71,4 +79,4 @@ export type PharmacistPrescriptionView = PrescriptionView & {
   dispensing: DispensingEligibility;
 };
 export type PrescriptionResponse = { prescription: PharmacistPrescriptionView };
-export type PatientPrescriptionsResponse = { prescriptions: PrescriptionView[] };
+export type PatientPrescriptionsResponse = { prescriptions: PatientPrescriptionView[] };
