@@ -12,7 +12,7 @@ export default function OnSiteChannelingPage() {
     <>
       <PageTitle
         title="On-site Channeling"
-        description="Assign a walk-in patient to an available doctor slot."
+        description="Book a walk-in visit or manage existing patient appointments."
       />
       <Suspense fallback={<LoadingRows label="Loading channeling…" />}>
         <OnSiteChanneling />

@@ -35,6 +35,12 @@ export const patientSearchSchema = z.object({
 
 export const receptionPatientIdSchema = z.object({ id: z.uuid("Invalid patient ID") });
 
+export const receptionPatientNoSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^PAT-\d{6,19}$/, "Enter a patient number such as PAT-000012.");
+
 export const receptionBookingSchema = bookAppointmentSchema.strict();
 
 export const receptionAppointmentSearchSchema = z.object({
@@ -54,6 +60,13 @@ export type ReceptionAppointment = {
   appointmentNo: number;
   status: string;
   queueStatus: QueueStatus | null;
+  isUpcoming: boolean;
+  canCancel: boolean;
+};
+
+export type ReceptionPatientAppointmentsResponse = {
+  patient: { patientNo: string; fullName: string };
+  appointments: ReceptionAppointment[];
 };
 
 export type ReceptionAppointmentSearchResponse = {
