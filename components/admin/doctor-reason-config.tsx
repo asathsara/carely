@@ -18,6 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import {
   visitReasonCreateSchema,
@@ -306,9 +307,11 @@ export function DoctorReasonConfig() {
               />
             ))}
             {!reasons.length && (
-              <p className="text-muted-foreground text-sm">
-                No visit reasons have been configured.
-              </p>
+              <EmptyState
+                compact
+                title="No visit reasons configured yet"
+                description="Add a visit reason and choose which specialty should handle it."
+              />
             )}
           </div>
           <VisitReasonForm

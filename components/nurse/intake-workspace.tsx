@@ -176,7 +176,7 @@ export function IntakeWorkspace({
           selectedId={saved ? "" : selectedId}
           onSelect={select}
           disabled={pending || navigating || (queueUnavailable && !entries.length)}
-          unavailable={queueUnavailable && !entries.length}
+          unavailable={queueUnavailable}
         />
         {navigating && (
           <p aria-hidden="true" className="text-muted-foreground -mt-3 mb-5 text-sm">

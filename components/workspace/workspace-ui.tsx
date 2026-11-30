@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
   TableBody,
@@ -97,8 +98,7 @@ function DataList({
   empty?: string;
   variant?: "default" | "action" | "surface";
 }) {
-  if (!items.length)
-    return <div className="text-muted-foreground py-10 text-center text-sm">{empty}</div>;
+  if (!items.length) return <EmptyState compact title={empty} />;
   return (
     <div
       className={cn(

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -143,12 +144,32 @@ export function MedicineInventory() {
                 </div>
               </article>
             ))}
-            {data && !filtered.length && (
-              <p role="status" className="text-muted-foreground py-8 text-center text-sm">
-                {medicines.length
-                  ? "No medicines match your search."
-                  : "No medicines yet. Add a medicine to get started."}
-              </p>
+            {data && !loading && !error && !filtered.length && (
+              <EmptyState
+                compact
+                title={
+                  medicines.length
+                    ? "No medicines match your search"
+                    : "No medicines in the catalogue yet"
+                }
+                description={
+                  !medicines.length
+                    ? "Add a medicine to start tracking its stock."
+                    : undefined
+                }
+                action={
+                  medicines.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setQuery("")}
+                    >
+                      Clear search
+                    </Button>
+                  )
+                }
+              />
             )}
           </div>
         </Card>

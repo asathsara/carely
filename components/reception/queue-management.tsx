@@ -6,6 +6,7 @@ import { enGB } from "react-day-picker/locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Popover,
   PopoverContent,
@@ -81,9 +82,7 @@ export function QueueManagement() {
         ) : doctors === null ? (
           <LoadingFields label="Loading doctors…" count={1} />
         ) : doctors.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            No active doctors are available.
-          </p>
+          <EmptyState compact title="No active doctors available" />
         ) : (
           <div className="w-full max-w-md sm:flex-1">
             <label htmlFor="queue-doctor" className="mb-2 block text-xs font-semibold">
@@ -205,10 +204,12 @@ export function QueueManagement() {
             <Badge>{entry.status.replaceAll("_", " ")}</Badge>
           </article>
         ))}
-        {data && !error && !entries.length && (
-          <p className="text-muted-foreground text-sm">
-            No checked-in patients for this doctor on {formatPatientDate(date)}.
-          </p>
+        {data && !loading && !error && !entries.length && (
+          <EmptyState
+            compact
+            title="No checked-in patients"
+            description={`This doctor's queue is empty for ${formatPatientDate(date)}.`}
+          />
         )}
       </div>
       {doctorId && (

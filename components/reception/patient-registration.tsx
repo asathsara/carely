@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
@@ -58,7 +59,7 @@ function compact(values: RegistrationValues) {
 export function PatientRegistration() {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [patients, setPatients] = useState<ReceptionPatientSummary[]>([]);
+  const [patients, setPatients] = useState<ReceptionPatientSummary[] | null>(null);
   const [selected, setSelected] = useState<ReceptionPatientDetails | null>(null);
   const [searchError, setSearchError] = useState("");
   const [registrationError, setRegistrationError] = useState("");
@@ -129,10 +130,8 @@ export function PatientRegistration() {
         await response.json();
       if (!response.ok) throw new Error(data.error ?? "Unable to search patients.");
       setPatients(data.patients ?? []);
-      if ((data.patients?.length ?? 0) === 0)
-        setSearchError("No matching patient records.");
     } catch (cause) {
-      setPatients([]);
+      setPatients(null);
       setSearchError(
         cause instanceof Error ? cause.message : "Unable to search patients."
       );
@@ -223,7 +222,7 @@ export function PatientRegistration() {
         </Button>
       </form>
       {searchError && (
-        <p role="status" className="text-muted-foreground mb-4 text-sm">
+        <p role="alert" className="text-destructive mb-4 text-sm">
           {searchError}
         </p>
       )}
@@ -284,7 +283,7 @@ export function PatientRegistration() {
                 </p>
               )}
             </Card>
-          ) : patients.length > 0 ? (
+          ) : patients?.length ? (
             <div className="space-y-3">
               {patients.map((patient) => (
                 <button
@@ -304,11 +303,17 @@ export function PatientRegistration() {
                 </button>
               ))}
             </div>
-          ) : (
+          ) : patients && !searchError ? (
+            <EmptyState
+              compact
+              title="No patient records match your search"
+              description="Try another name, phone number, or patient number. You can register a new walk-in patient here."
+            />
+          ) : !searchError ? (
             <p className="text-muted-foreground py-6 text-sm">
               Search by patient number, phone number, or name to find an existing record.
             </p>
-          )}
+          ) : null}
         </Panel>
         <Panel title="New walk-in patient">
           <form onSubmit={submitRegistration} className="space-y-4">
@@ -401,8 +406,10 @@ export function PatientRegistration() {
                 if ("error" in result) return result;
                 const updated = { ...editingPatient, ...result.patient };
                 setSelected(updated);
-                setPatients((current) =>
-                  current.map((item) => (item.id === updated.id ? updated : item))
+                setPatients(
+                  (current) =>
+                    current?.map((item) => (item.id === updated.id ? updated : item)) ??
+                    null
                 );
                 setEditingPatient(null);
                 setPatientUpdated(true);

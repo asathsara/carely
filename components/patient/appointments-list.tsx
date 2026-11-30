@@ -38,22 +38,25 @@ export function AppointmentsList({
         </Button>
       </div>
       <Card className="space-y-4 p-5 sm:p-6">
-        <h2 className="font-semibold">
-          {history ? "Past appointments" : "Upcoming appointments"}
-        </h2>
-        {visible.map((appointment) => (
-          <AppointmentCard key={appointment.id} appointment={appointment} />
-        ))}
-        {!visible.length && (
+        {visible.length ? (
+          <>
+            <h2 className="font-semibold">
+              {history ? "Past appointments" : "Upcoming appointments"}
+            </h2>
+            {visible.map((appointment) => (
+              <AppointmentCard key={appointment.id} appointment={appointment} />
+            ))}
+            <p className="text-muted-foreground text-sm">
+              Keep your patient number and appointment reference for reception. For help
+              changing a booking, contact reception.
+            </p>
+            <Link href="/patient/book" className={buttonVariants({ variant: "outline" })}>
+              Find another doctor
+            </Link>
+          </>
+        ) : (
           <EmptyAppointments history={history} hospitalPhone={hospitalPhone} />
         )}
-        <p className="text-muted-foreground text-sm">
-          Keep your patient number and appointment reference for reception. For help
-          changing a booking, contact reception.
-        </p>
-        <Link href="/patient/book" className={buttonVariants({ variant: "outline" })}>
-          Find another doctor
-        </Link>
       </Card>
     </>
   );

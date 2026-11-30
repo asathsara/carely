@@ -18,6 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import { Panel } from "@/components/workspace/workspace-ui";
 import type { Specialty } from "@/lib/db/schema/specialty";
@@ -303,9 +304,11 @@ export function SpecialtyDirectory() {
             {message}
           </p>
           {specialties.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              No specialties have been added.
-            </p>
+            <EmptyState
+              compact
+              title="No specialties added yet"
+              description="Add a specialty to assign it to doctors and visit reasons."
+            />
           ) : (
             <ul className="space-y-2">
               {specialties.map((specialty) => (

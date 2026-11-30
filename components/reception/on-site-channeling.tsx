@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Panel } from "@/components/workspace/workspace-ui";
 import { formatPatientDate, formatSession } from "@/lib/patient-appointments";
 import type {
@@ -56,7 +57,10 @@ export function OnSiteChanneling() {
   } | null>(null);
   const [patientPickerOpen, setPatientPickerOpen] = useState(false);
   const [patientQuery, setPatientQuery] = useState("");
-  const [patientMatches, setPatientMatches] = useState<ReceptionPatientSummary[]>([]);
+  const [patientMatches, setPatientMatches] = useState<ReceptionPatientSummary[] | null>(
+    null
+  );
+  const [patientSearchError, setPatientSearchError] = useState("");
   const [bookingDoctor, setBookingDoctor] = useState<PatientDoctorOption | null>(null);
   const [openDates, setOpenDates] = useState<OpenDateEntry[]>([]);
   const [selectedDate, setSelectedDate] = useState("");
@@ -123,6 +127,8 @@ export function OnSiteChanneling() {
   async function findPatients() {
     const term = patientQuery.trim();
     if (!term || pending) return;
+    setPatientMatches(null);
+    setPatientSearchError("");
     setPending(true);
     try {
       const response = await fetch(
@@ -135,9 +141,8 @@ export function OnSiteChanneling() {
         await response.json();
       if (!response.ok) throw new Error(data.error ?? "Unable to search patients.");
       setPatientMatches(data.patients ?? []);
-      setBookingError("");
     } catch (cause) {
-      setBookingError(
+      setPatientSearchError(
         cause instanceof Error ? cause.message : "Unable to search patients."
       );
     } finally {
@@ -292,8 +297,20 @@ export function OnSiteChanneling() {
                   {pending ? "Searching…" : "Find"}
                 </Button>
               </div>
+              {patientSearchError && (
+                <p role="alert" className="text-destructive text-sm">
+                  {patientSearchError}
+                </p>
+              )}
+              {!pending && patientMatches?.length === 0 && (
+                <EmptyState
+                  compact
+                  title="No patients match your search"
+                  description="Try another name, phone number, or patient number."
+                />
+              )}
               <div className="space-y-2">
-                {patientMatches.map((match) => (
+                {patientMatches?.map((match) => (
                   <Button
                     key={match.id}
                     variant="outline"
@@ -392,9 +409,7 @@ export function OnSiteChanneling() {
                 ))}
               </div>
             ) : (
-              <p className="text-muted-foreground text-sm">
-                No active doctors are available.
-              </p>
+              <EmptyState compact title="No active doctors available" />
             )}
           </Panel>
           <DialogContent>
@@ -425,9 +440,11 @@ export function OnSiteChanneling() {
                 </Button>
               ))}
               {!pending && openDates.length === 0 && !bookingError && (
-                <p className="text-muted-foreground text-sm">
-                  No open clinic dates are available in the next 14 days.
-                </p>
+                <EmptyState
+                  compact
+                  title="No open clinic dates"
+                  description="This doctor has no available appointments in the next 14 days."
+                />
               )}
             </div>
             {bookingError && (

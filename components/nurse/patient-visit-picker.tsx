@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import type { NurseQueueEntry } from "@/lib/schemas/intake";
 
@@ -60,11 +62,31 @@ export function PatientVisitPicker({
         </select>
       </div>
       {!unavailable && !matches.length && (
-        <p className="text-muted-foreground text-sm">
-          {entries.length
-            ? "No waiting visits match your search."
-            : "No patients are waiting for intake."}
-        </p>
+        <EmptyState
+          compact
+          title={
+            entries.length
+              ? "No waiting visits match your search"
+              : "No patients waiting for intake"
+          }
+          description={
+            !entries.length
+              ? "Patients will appear here after reception checks them in."
+              : undefined
+          }
+          action={
+            entries.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setQuery("")}
+              >
+                Clear search
+              </Button>
+            )
+          }
+        />
       )}
     </Card>
   );
