@@ -10,7 +10,7 @@ export default async function PharmacyLayout({ children }: { children: ReactNode
   const { user } = await requireAuth();
   if (user.role !== "pharmacist") redirect(getDefaultRouteForRole(user.role));
   return (
-    <AppShell role="pharmacy" user={{ name: user.name, detail: "Pharmacist" }}>
+    <AppShell role="pharmacy" user={{ name: user.name }}>
       {children}
     </AppShell>
   );

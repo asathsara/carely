@@ -90,7 +90,6 @@ export default function AdminDashboardPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Administration"
         title="Hospital Overview"
         description="Staff and hospital operations at a glance."
       />

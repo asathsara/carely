@@ -11,7 +11,6 @@ export default function StockEditorPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Pharmacy workspace"
         title="Receive Stock"
         description="Receive stock batches and review quantities and expiry dates."
       />

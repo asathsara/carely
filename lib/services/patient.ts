@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import { cache } from "react";
 import { db } from "@/lib/db";
 import { patientActions } from "@/lib/audit/actions/patient";
 import { user } from "@/lib/db/schema/auth";
@@ -72,6 +73,8 @@ export async function getOrCreatePatientForUser(userId: string): Promise<Patient
     return created;
   });
 }
+
+export const getPortalPatient = cache(getOrCreatePatientForUser);
 
 type PatientAuditField =
   | "fullName"
@@ -153,7 +156,7 @@ export async function updateOwnPatientProfile(
 export async function getOwnPatientProfile(actor: Actor): Promise<PatientProfile> {
   if (actor.role !== "patient") throw new ServiceError("Forbidden.", 403, "FORBIDDEN");
   await assertActiveActor(actor);
-  await getOrCreatePatientForUser(actor.userId);
+  await getPortalPatient(actor.userId);
   const [profile] = await db
     .select({
       id: patient.id,

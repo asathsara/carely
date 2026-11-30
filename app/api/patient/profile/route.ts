@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { unstable_rethrow } from "next/navigation";
 import { AuthError, requireRole } from "@/lib/auth-guard";
 import { patientProfileUpdateSchema } from "@/lib/schemas/patient-update";
@@ -19,7 +20,10 @@ export async function PATCH(request: Request) {
     const parsed = patientProfileUpdateSchema.safeParse(body);
     if (!parsed.success)
       return NextResponse.json(
-        { error: "Provide permitted profile fields only." },
+        {
+          error: "Provide permitted profile fields with valid values.",
+          fieldErrors: z.flattenError(parsed.error).fieldErrors,
+        },
         { status: 400, headers }
       );
     const patient = await updateOwnPatientProfile(parsed.data, {

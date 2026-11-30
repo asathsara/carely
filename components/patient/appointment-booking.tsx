@@ -106,13 +106,6 @@ export function AppointmentBooking({
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="font-semibold">Book appointment</h2>
-        <p className="mt-2 font-medium">{doctor.name}</p>
-        <p className="text-muted-foreground text-sm">
-          {doctor.specialtyName ?? "General clinic"}
-        </p>
-      </div>
       {loading && !availability && (
         <LoadingSkeleton label="Loading available dates…">
           <div className="bg-card w-full max-w-md space-y-3 rounded-xl border p-3">

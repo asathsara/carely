@@ -8,6 +8,7 @@ import { patient } from "@/lib/db/schema/patient";
 import { queueEntry } from "@/lib/db/schema/queue-entry";
 import type {
   CreateWalkInPatientInput,
+  ReceptionAppointmentDoctor,
   ReceptionAppointmentSearch,
   ReceptionAppointmentSearchResponse,
   ReceptionPatientSummary,
@@ -29,7 +30,7 @@ export class ReceptionServiceError extends Error {
 const APPOINTMENTS_PAGE_SIZE = 25;
 
 export async function listReceptionAppointments(
-  { q, page }: ReceptionAppointmentSearch,
+  { q, page, doctorId }: ReceptionAppointmentSearch,
   actor: Actor
 ): Promise<ReceptionAppointmentSearchResponse> {
   if (actor.role !== "receptionist") {
@@ -41,6 +42,7 @@ export async function listReceptionAppointments(
   }
   await assertActiveActor(actor);
 
+  const { date } = colomboNow();
   const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   const matches = q
     ? or(
@@ -68,15 +70,34 @@ export async function listReceptionAppointments(
     .innerJoin(doctor, eq(appointment.doctorId, doctor.id))
     .innerJoin(user, eq(doctor.userId, user.id))
     .leftJoin(queueEntry, eq(queueEntry.appointmentId, appointment.id))
-    .where(and(eq(appointment.appointmentDate, colomboNow().date), matches))
+    .where(
+      and(
+        eq(appointment.appointmentDate, date),
+        doctorId ? eq(appointment.doctorId, doctorId) : undefined,
+        matches
+      )
+    )
     .orderBy(asc(user.name), asc(appointment.appointmentNo), asc(appointment.id))
     .limit(APPOINTMENTS_PAGE_SIZE + 1)
     .offset((page - 1) * APPOINTMENTS_PAGE_SIZE);
 
   return {
+    date,
     appointments: rows.slice(0, APPOINTMENTS_PAGE_SIZE),
     hasMore: rows.length > APPOINTMENTS_PAGE_SIZE,
   };
+}
+
+export async function listReceptionAppointmentDoctors(): Promise<
+  ReceptionAppointmentDoctor[]
+> {
+  return db
+    .selectDistinct({ id: doctor.id, name: user.name })
+    .from(appointment)
+    .innerJoin(doctor, eq(appointment.doctorId, doctor.id))
+    .innerJoin(user, eq(doctor.userId, user.id))
+    .where(eq(appointment.appointmentDate, colomboNow().date))
+    .orderBy(asc(user.name), asc(doctor.id));
 }
 
 function toSummary(row: typeof patient.$inferSelect): ReceptionPatientSummary {

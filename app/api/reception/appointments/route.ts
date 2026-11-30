@@ -19,10 +19,11 @@ export async function GET(request: Request) {
     const parsed = receptionAppointmentSearchSchema.safeParse({
       q: search.get("q") ?? undefined,
       page: search.get("page") ?? undefined,
+      doctorId: search.get("doctorId") ?? undefined,
     });
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Provide a valid booking search and page number." },
+        { error: "Provide a valid booking search, doctor filter, and page number." },
         { status: 400, headers: receptionHeaders }
       );
     }

@@ -88,6 +88,7 @@ export function PatientPasswordDialog() {
             showLabel
             type="password"
             autoComplete="current-password"
+            disabled={pending}
             required
             value={current}
             onChange={(event) => setCurrent(event.target.value)}
@@ -98,6 +99,7 @@ export function PatientPasswordDialog() {
             showLabel
             type="password"
             autoComplete="new-password"
+            disabled={pending}
             required
             value={next}
             onChange={(event) => setNext(event.target.value)}
@@ -108,6 +110,7 @@ export function PatientPasswordDialog() {
             showLabel
             type="password"
             autoComplete="new-password"
+            disabled={pending}
             required
             value={confirmation}
             onChange={(event) => setConfirmation(event.target.value)}

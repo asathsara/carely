@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { queueActions } from "@/lib/audit/actions/queue";
@@ -202,11 +202,16 @@ export async function getStaffQueue(input: {
       throw new ServiceError("Queue not found.", 404, "NOT_FOUND");
     }
   }
+  const includeBookings = input.actor.role === "receptionist";
+  // Each appointment has at most one queue entry. Read the bookings and check-ins
+  // together so that the counts and rows describe the same point in time.
   const rows = await db
     .select({
-      id: queueEntry.id,
-      status: queueEntry.status,
-      checkedInAt: queueEntry.checkedInAt,
+      entry: {
+        id: queueEntry.id,
+        status: queueEntry.status,
+        checkedInAt: queueEntry.checkedInAt,
+      },
       appointmentId: appointment.id,
       appointmentNo: appointment.appointmentNo,
       doctorId: doctor.id,
@@ -215,8 +220,8 @@ export async function getStaffQueue(input: {
       patientNo: patient.patientNo,
       patientName: patient.fullName,
     })
-    .from(queueEntry)
-    .innerJoin(appointment, eq(queueEntry.appointmentId, appointment.id))
+    .from(appointment)
+    .leftJoin(queueEntry, eq(queueEntry.appointmentId, appointment.id))
     .innerJoin(doctor, eq(appointment.doctorId, doctor.id))
     .innerJoin(user, eq(doctor.userId, user.id))
     .innerJoin(patient, eq(appointment.patientId, patient.id))
@@ -224,20 +229,30 @@ export async function getStaffQueue(input: {
       and(
         eq(appointment.doctorId, input.doctorId),
         eq(appointment.appointmentDate, input.date),
-        ne(appointment.status, "cancelled")
+        ne(appointment.status, "cancelled"),
+        includeBookings ? undefined : isNotNull(queueEntry.id)
       )
     )
     .orderBy(asc(queueEntry.checkedInAt), asc(queueEntry.id));
-  return rows.map((row) => ({
-    id: row.id,
-    status: row.status,
-    checkedInAt: row.checkedInAt,
-    appointmentId: row.appointmentId,
-    appointmentNo: row.appointmentNo,
-    doctorId: row.doctorId,
-    doctorName: row.doctorName,
-    patient: { id: row.patientId, patientNo: row.patientNo, fullName: row.patientName },
-  }));
+  const entries = rows.flatMap((row): StaffQueueEntry[] =>
+    row.entry
+      ? [
+          {
+            ...row.entry,
+            appointmentId: row.appointmentId,
+            appointmentNo: row.appointmentNo,
+            doctorId: row.doctorId,
+            doctorName: row.doctorName,
+            patient: {
+              id: row.patientId,
+              patientNo: row.patientNo,
+              fullName: row.patientName,
+            },
+          },
+        ]
+      : []
+  );
+  return { entries, bookedCount: includeBookings ? rows.length : undefined };
 }
 
 export async function getOwnQueueStatus(actor: {

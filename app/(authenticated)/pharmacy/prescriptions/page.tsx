@@ -9,7 +9,6 @@ export default function PrescriptionWorkbenchPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Pharmacy workspace"
         title="Prescriptions"
         description="Find a prescription by ID, review its items, and dispense it."
       />
