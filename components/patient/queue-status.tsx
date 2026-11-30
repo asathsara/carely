@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { FactCard } from "@/components/patient/patient-shared";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import { formatPatientDate } from "@/lib/patient-appointments";
@@ -14,17 +15,18 @@ export function QueueStatus({ appointment }: { appointment?: PatientAppointmentV
     useVisiblePolling<PatientQueueStatusResponse>("/api/patient/queue");
   // The queued visit can differ from the next appointment initially rendered by the server.
   const visit = data?.entry ?? appointment;
+  const emptyQueue = data && !data.entry && !loading && !error;
   return (
     <div className="space-y-5">
-      <h2 className="font-semibold">
-        {data?.entry
-          ? "Your checked-in visit"
-          : appointment
-            ? "Your next visit"
-            : loading || error
-              ? "Queue status"
-              : "No upcoming appointments"}
-      </h2>
+      {(!emptyQueue || visit) && (
+        <h2 className="font-semibold">
+          {data?.entry
+            ? "Your checked-in visit"
+            : visit
+              ? "Your next visit"
+              : "Queue status"}
+        </h2>
+      )}
       {visit && (
         <>
           <p className="font-semibold">{visit.doctorName}</p>
@@ -51,10 +53,23 @@ export function QueueStatus({ appointment }: { appointment?: PatientAppointmentV
           count={1}
           rowClassName="bg-carely-surface border-0"
         />
-      ) : !error ? (
-        <p className="text-muted-foreground text-sm">
-          Check in at reception when you arrive.
-        </p>
+      ) : emptyQueue ? (
+        <EmptyState
+          compact
+          title={visit ? "No queue entry yet" : "No visits in the queue"}
+          description={
+            visit
+              ? "Check in at reception when you arrive. Your queue status will appear here."
+              : "Book an appointment or check in at reception if you are visiting today."
+          }
+          action={
+            !visit && (
+              <Link href="/patient/book" className={buttonVariants({ size: "sm" })}>
+                Book an appointment
+              </Link>
+            )
+          }
+        />
       ) : null}
       {error && (
         <p role="alert" className="text-destructive text-sm">
@@ -64,12 +79,14 @@ export function QueueStatus({ appointment }: { appointment?: PatientAppointmentV
       <Button type="button" variant="outline" onClick={() => void refresh()}>
         Refresh now
       </Button>
-      <Link
-        href={visit ? "/patient/appointments" : "/patient/book"}
-        className={buttonVariants({ variant: "outline" })}
-      >
-        {visit ? "View appointments" : "Find a doctor"}
-      </Link>
+      {visit && (
+        <Link
+          href="/patient/appointments"
+          className={buttonVariants({ variant: "outline" })}
+        >
+          View appointments
+        </Link>
+      )}
     </div>
   );
 }

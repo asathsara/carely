@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Panel } from "@/components/workspace/workspace-ui";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
@@ -98,10 +99,12 @@ export function ConsultationQueue() {
         </p>
       )}
       {loading && <LoadingRows label="Loading your queue…" />}
-      {!loading && !error && !data?.entries.length && (
-        <p className="text-muted-foreground">
-          No checked-in patients assigned to you today.
-        </p>
+      {data && !loading && !error && !data.entries.length && (
+        <EmptyState
+          compact
+          title="No checked-in patients today"
+          description="Patients assigned to you will appear here after reception checks them in."
+        />
       )}
       <div className="space-y-4">
         {data?.entries.map((entry) => (

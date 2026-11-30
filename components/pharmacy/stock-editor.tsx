@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Panel } from "@/components/workspace/workspace-ui";
 import { StockItemForm } from "./stock-item-form";
 import { StockBadge } from "./stock-badge";
@@ -76,10 +77,12 @@ function MedicineBatches({
               </div>
             </article>
           ))}
-          {data && !data.batches.length && (
-            <p className="text-muted-foreground text-sm">
-              No stock batches received yet.
-            </p>
+          {data && !loading && !error && !data.batches.length && (
+            <EmptyState
+              compact
+              title="No stock batches received yet"
+              description="Use the Receive stock form to add the first batch."
+            />
           )}
         </div>
       </Panel>
@@ -107,14 +110,16 @@ export function StockEditor() {
           </Button>
         </p>
       )}
-      {data && !medicine && (
-        <p>
-          No medicines yet.{" "}
-          <Link href="/pharmacy" className="text-primary underline">
-            Add a medicine
-          </Link>{" "}
-          before receiving stock.
-        </p>
+      {data && !error && !medicine && (
+        <EmptyState
+          title="No medicines available to stock"
+          description="Add a medicine to the catalogue before receiving stock."
+          action={
+            <Link href="/pharmacy" className={buttonVariants({ variant: "outline" })}>
+              Open medicine inventory
+            </Link>
+          }
+        />
       )}
       {medicine && data && (
         <>
