@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingFields, LoadingRows } from "@/components/workspace/loading-skeleton";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
 import type { DoctorConsultationQueueResponse } from "@/lib/schemas/consultation";
@@ -98,6 +100,20 @@ export function ClinicalRecordWorkspace() {
       <section className="rounded-xl border p-5">
         {queueLoading ? (
           <LoadingFields label="Loading active consultations…" count={1} />
+        ) : data && !queueError && !active.length ? (
+          <EmptyState
+            compact
+            title="No active consultations"
+            description="Open a consultation from your queue before recording notes."
+            action={
+              <Link
+                href="/doctor"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Open consultation queue
+              </Link>
+            }
+          />
         ) : (
           <>
             <label className="mb-2 block text-sm font-medium" htmlFor="encounter">
@@ -133,11 +149,6 @@ export function ClinicalRecordWorkspace() {
                   Retry
                 </Button>
               </div>
-            )}
-            {!queueError && !active.length && (
-              <p className="text-muted-foreground mt-3 text-sm">
-                Open a consultation from your queue before recording notes.
-              </p>
             )}
           </>
         )}
@@ -205,9 +216,7 @@ export function ClinicalRecordWorkspace() {
             ))}
           </div>
         ) : selectedNotes ? (
-          <p className="text-muted-foreground text-sm">
-            No notes recorded for this consultation.
-          </p>
+          <EmptyState compact title="No notes recorded for this consultation" />
         ) : null}
       </section>
       {active.some((entry) => entry.encounterId === selectedEncounterId) && (

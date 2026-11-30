@@ -10,6 +10,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -555,10 +556,32 @@ export function StaffDirectory() {
               </article>
             ))}
 
-            {!filtered.length && (
-              <p role="status" className="text-muted-foreground py-8 text-center text-sm">
-                No staff members found matching your search.
-              </p>
+            {!directoryError && !filtered.length && (
+              <EmptyState
+                compact
+                title={
+                  staff.length
+                    ? "No staff members match your search"
+                    : "No staff members in the directory yet"
+                }
+                description={
+                  staff.length
+                    ? undefined
+                    : "Add a staff member to send them an invitation."
+                }
+                action={
+                  staff.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setQuery("")}
+                    >
+                      Clear search
+                    </Button>
+                  )
+                }
+              />
             )}
           </div>
         )}
