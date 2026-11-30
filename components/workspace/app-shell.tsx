@@ -6,7 +6,7 @@ import {
   WorkspaceNavigationProgress,
   WorkspaceNavigationProvider,
 } from "@/components/workspace/workspace-navigation";
-import { roleNavigation } from "@/lib/config/navigation";
+import type { roleNavigation } from "@/lib/config/navigation";
 import { appContent } from "@/lib/config/content";
 import { getHospitalContact } from "@/lib/services/settings";
 import { cn } from "@/lib/utils";
@@ -14,15 +14,16 @@ import { cn } from "@/lib/utils";
 type AppShellProps = {
   children: ReactNode;
   role: keyof typeof roleNavigation;
-  user: { name: string; detail: string; initials?: string };
+  user: { name: string; initials?: string };
 };
 
-const workspaceNames: Record<string, string> = {
-  doctor: "Doctor Workspace",
-  nurse: "Nurse Workspace",
-  reception: "Front Desk Workspace",
-  pharmacy: "Pharmacy Workspace",
-  admin: "Admin Workspace",
+const workspaceNames: Record<AppShellProps["role"], string> = {
+  patient: appContent.brand.patientPortal,
+  doctor: "Doctor",
+  nurse: "Nurse",
+  reception: "Front Desk",
+  pharmacy: "Pharmacy",
+  admin: "Administration",
 };
 
 // Allow room for the patient sidebar's six links, help card, and logout footer.
@@ -36,7 +37,9 @@ function Brand() {
       </span>
       <div>
         <p className="text-primary font-bold">{appContent.brand.name}</p>
-        <p className="text-muted-foreground text-xs">{appContent.brand.descriptor}</p>
+        <p className="text-muted-foreground hidden text-xs min-[400px]:block">
+          {appContent.brand.descriptor}
+        </p>
       </div>
     </div>
   );
@@ -52,20 +55,15 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-const clinicDate = new Intl.DateTimeFormat("en-LK", {
-  dateStyle: "full",
-  timeZone: "Asia/Colombo",
-});
-
-function HospitalCard({ name }: { name: string }) {
+function HospitalCard({ name, workspace }: { name: string; workspace: string }) {
   return (
     <div className="bg-carely-surface flex items-center gap-3 rounded-lg border p-3">
-      <span className="bg-secondary text-primary grid size-8 place-items-center rounded-md text-xs font-bold">
+      <span className="bg-secondary text-primary grid size-8 shrink-0 place-items-center rounded-md text-xs font-bold">
         {initials(name)}
       </span>
       <div>
-        <p className="text-xs font-semibold">{name}</p>
-        <p className="text-muted-foreground text-xs">Patient services</p>
+        <p className="text-xs font-semibold wrap-anywhere">{name}</p>
+        <p className="text-muted-foreground text-xs">{workspace}</p>
       </div>
     </div>
   );
@@ -74,6 +72,9 @@ function HospitalCard({ name }: { name: string }) {
 async function AppShell({ children, role, user: account }: AppShellProps) {
   const patient = role === "patient";
   const hospital = await getHospitalContact();
+  const hospitalCard = (
+    <HospitalCard name={hospital.name} workspace={workspaceNames[role]} />
+  );
   const user = {
     ...account,
     initials: account.initials ?? (initials(account.name) || "CA"),
@@ -87,9 +88,7 @@ async function AppShell({ children, role, user: account }: AppShellProps) {
       )}
     >
       {patient && <Brand />}
-      <div className={patient ? "mt-4" : undefined}>
-        <HospitalCard name={hospital.name} />
-      </div>
+      <div className={patient ? "mt-4" : undefined}>{hospitalCard}</div>
       <p className="text-muted-foreground mt-6 mb-2 text-xs font-semibold uppercase">
         {patient ? "My care" : "Navigation"}
       </p>
@@ -112,33 +111,19 @@ async function AppShell({ children, role, user: account }: AppShellProps) {
 
   const topbar = (
     <header className="bg-card relative flex min-h-16 shrink-0 items-center gap-3 border-b px-4 md:min-h-18 md:gap-4 md:px-6">
-      <div className={cn("shrink-0", patient ? hideWhenSidebarVisible : "md:w-56")}>
+      <div className={cn("shrink-0", patient && hideWhenSidebarVisible)}>
         <Brand />
-      </div>
-      <div className="hidden md:block">
-        <p className="text-primary text-xs font-semibold uppercase">
-          {patient ? appContent.brand.patientPortal : workspaceNames[role]}
-        </p>
-        <p className="text-xs font-medium">{clinicDate.format(new Date())}</p>
       </div>
       <div className="ml-auto flex min-w-0 items-center gap-2 md:gap-3">
         <div className="flex min-w-0 items-center gap-2 md:gap-3 md:rounded-lg md:border md:px-3 md:py-2">
-          <Avatar
-            alt={user.name}
-            fallback={user.initials}
-            size={34}
-            className={patient ? undefined : "hidden min-[400px]:inline-flex"}
-          />
-          <div className={cn("min-w-0", patient && "hidden md:block")}>
-            <p className="truncate text-xs font-semibold" title={user.name}>
-              {user.name}
-            </p>
-            <p className="text-muted-foreground text-xs">{user.detail}</p>
-          </div>
+          <Avatar alt={user.name} fallback={user.initials} size={34} />
+          <p className="truncate text-xs font-semibold" title={user.name}>
+            {user.name}
+          </p>
         </div>
         <div className={cn("shrink-0", hideWhenSidebarVisible)}>
           <Suspense fallback={<div className="size-10" />}>
-            <MobileNavigation role={role} patientAccount={patient ? user : undefined} />
+            <MobileNavigation role={role} hospitalCard={hospitalCard} />
           </Suspense>
         </div>
       </div>

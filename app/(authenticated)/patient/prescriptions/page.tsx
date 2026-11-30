@@ -76,7 +76,6 @@ export default function PatientPrescriptionsPage() {
   return (
     <>
       <PageTitle
-        eyebrow="My medication"
         title="Prescriptions"
         description="Review prescriptions issued for your visits."
       />

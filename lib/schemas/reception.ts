@@ -57,6 +57,7 @@ export type ReceptionAppointment = {
 };
 
 export type ReceptionAppointmentSearchResponse = {
+  date: string;
   appointments: ReceptionAppointment[];
   hasMore: boolean;
 };

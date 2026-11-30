@@ -15,7 +15,6 @@ export default function PatientBookPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Appointments"
         title="Find a doctor"
         description="Choose why you need care, then select a matched doctor and clinic date."
       />

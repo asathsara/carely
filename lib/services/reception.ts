@@ -42,6 +42,7 @@ export async function listReceptionAppointments(
   }
   await assertActiveActor(actor);
 
+  const { date } = colomboNow();
   const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   const matches = q
     ? or(
@@ -71,7 +72,7 @@ export async function listReceptionAppointments(
     .leftJoin(queueEntry, eq(queueEntry.appointmentId, appointment.id))
     .where(
       and(
-        eq(appointment.appointmentDate, colomboNow().date),
+        eq(appointment.appointmentDate, date),
         doctorId ? eq(appointment.doctorId, doctorId) : undefined,
         matches
       )
@@ -81,6 +82,7 @@ export async function listReceptionAppointments(
     .offset((page - 1) * APPOINTMENTS_PAGE_SIZE);
 
   return {
+    date,
     appointments: rows.slice(0, APPOINTMENTS_PAGE_SIZE),
     hasMore: rows.length > APPOINTMENTS_PAGE_SIZE,
   };

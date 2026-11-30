@@ -32,4 +32,7 @@ export type DoctorConsultationEntry = {
   hasClinicalNote: boolean;
   patient: { id: string; patientNo: string; fullName: string };
 };
-export type DoctorConsultationQueueResponse = { entries: DoctorConsultationEntry[] };
+export type DoctorConsultationQueueResponse = {
+  date: string;
+  entries: DoctorConsultationEntry[];
+};

@@ -9,7 +9,6 @@ export default function AdminSpecialtiesPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Administration"
         title="Specialties"
         description="Manage the specialties used for doctors and visit reasons."
       />

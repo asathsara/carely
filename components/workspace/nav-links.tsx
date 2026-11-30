@@ -4,9 +4,8 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
-import { Avatar } from "@/components/ui/avatar";
 import {
   Dialog,
   DialogClose,
@@ -86,10 +85,10 @@ function NavLinks({
 
 function MobileNavigation({
   role,
-  patientAccount,
+  hospitalCard,
 }: {
   role: keyof typeof roleNavigation;
-  patientAccount?: { name: string; detail: string; initials: string };
+  hospitalCard: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -108,21 +107,11 @@ function MobileNavigation({
         <DialogOverlay className="bg-foreground/30" />
         <DialogPrimitive.Popup className="bg-card fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto overscroll-contain p-4 shadow-xl">
           <DialogTitle className="sr-only">Workspace navigation</DialogTitle>
-          <div className="mb-6 flex shrink-0 items-center gap-2">
-            {patientAccount && (
-              <div className="flex min-w-0 items-center gap-3">
-                <Avatar alt={patientAccount.name} fallback={patientAccount.initials} />
-                <div>
-                  <p className="text-sm font-semibold wrap-anywhere">
-                    {patientAccount.name}
-                  </p>
-                  <p className="text-muted-foreground text-xs">{patientAccount.detail}</p>
-                </div>
-              </div>
-            )}
+          <div className="mb-6 flex shrink-0 items-start gap-2">
+            <div className="min-w-0 flex-1">{hospitalCard}</div>
             <DialogClose
               className={cn(
-                "hover:bg-secondary ml-auto grid size-10 shrink-0 place-items-center rounded-md",
+                "hover:bg-secondary grid size-10 shrink-0 place-items-center rounded-md",
                 focusOutline
               )}
               aria-label="Close navigation"

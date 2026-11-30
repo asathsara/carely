@@ -38,7 +38,6 @@ export default function DoctorAvailabilityPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Clinical workspace"
         title="Availability"
         description="Manage your recurring clinic hours and patient capacity."
       />

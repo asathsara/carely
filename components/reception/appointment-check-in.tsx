@@ -12,9 +12,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Panel } from "@/components/workspace/workspace-ui";
+import { PageTitle, Panel } from "@/components/workspace/workspace-ui";
 import { LoadingRows, SkeletonRows } from "@/components/workspace/loading-skeleton";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
+import { formatPatientDate } from "@/lib/patient-appointments";
 import type {
   ReceptionAppointmentDoctor,
   ReceptionAppointmentSearchResponse,
@@ -69,6 +70,17 @@ export function AppointmentCheckIn() {
 
   return (
     <>
+      <PageTitle
+        title="Appointments & Check-in"
+        description="Find today's booking and check the patient in."
+        action={
+          data && (
+            <time dateTime={data.date} className="text-muted-foreground shrink-0 text-sm">
+              {formatPatientDate(data.date)}
+            </time>
+          )
+        }
+      />
       <form
         onSubmit={find}
         className="bg-card mb-5 grid items-end gap-3 rounded-xl border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]"
