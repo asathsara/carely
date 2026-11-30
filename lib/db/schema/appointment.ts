@@ -1,5 +1,6 @@
 import {
   date,
+  index,
   integer,
   numeric,
   pgTable,
@@ -31,6 +32,7 @@ export const appointment = pgTable(
     status: text("status").default("booked").notNull(), // 'booked' | 'cancelled' | 'completed'
     source: text("source").default("online").notNull(), // 'online' | 'reception'
     bookedBy: text("booked_by").references(() => user.id, { onDelete: "set null" }),
+    cancelledBy: text("cancelled_by").references(() => user.id, { onDelete: "set null" }),
     feeAmount: numeric("fee_amount", { precision: 10, scale: 2 }),
     paymentStatus: text("payment_status").default("unpaid"),
     paidAt: timestamp("paid_at"),
@@ -39,6 +41,7 @@ export const appointment = pgTable(
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => [
+    index("appointment_patient_date_idx").on(table.patientId, table.appointmentDate),
     unique("appointment_doctor_date_no_unique").on(
       table.doctorId,
       table.appointmentDate,

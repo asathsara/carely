@@ -1,7 +1,7 @@
 import { and, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { appointmentActions } from "@/lib/audit/actions/appointment";
 import { db } from "@/lib/db";
-import { colomboNow } from "@/lib/clinic-time";
+import { colomboNow, isClinicDateOpen } from "@/lib/clinic-time";
 import { appointment } from "@/lib/db/schema/appointment";
 import { user } from "@/lib/db/schema/auth";
 import { doctor } from "@/lib/db/schema/doctor";
@@ -134,7 +134,10 @@ export async function bookAppointment(
             )
             .limit(1);
           if (!reason) {
-            return failure("REASON_DOCTOR_MISMATCH", "Choose a doctor matched to your reason.");
+            return failure(
+              "REASON_DOCTOR_MISMATCH",
+              "Choose a doctor matched to your reason."
+            );
           }
         }
 
@@ -392,28 +395,28 @@ export async function cancelAppointment(
           409
         );
       }
-      const now = colomboNow();
       if (
         locked.status !== "booked" ||
-        target.date < now.date ||
-        (target.date === now.date && session && now.time >= session.endTime)
+        !isClinicDateOpen(target.date, session?.endTime, colomboNow())
       ) {
         return failure(
           "APPOINTMENT_CLOSED",
-          "This appointment can no longer be cancelled. Please contact reception.",
+          actor.role === "patient"
+            ? "This appointment can no longer be cancelled. Please contact reception."
+            : "This appointment can no longer be cancelled.",
           409
         );
       }
       await tx
         .update(appointment)
-        .set({ status: "cancelled", updatedAt: new Date() })
+        .set({ status: "cancelled", cancelledBy: actor.userId, updatedAt: new Date() })
         .where(eq(appointment.id, appointmentId));
       await recordAudit(tx, {
         actorId: actor.userId,
         action: appointmentActions.cancelled,
         targetType: "appointment",
         targetId: appointmentId,
-        metadata: {},
+        metadata: { fromStatus: "booked", toStatus: "cancelled" },
       });
       return { success: true };
     },

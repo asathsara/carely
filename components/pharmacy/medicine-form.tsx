@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { writePharmacy } from "./pharmacy-api";
 import type { MedicineDetails } from "@/lib/schemas/pharmacy";
@@ -31,7 +32,7 @@ export function MedicineForm({
           name: String(data.get("name")).trim(),
           form: String(data.get("form")).trim(),
           strength: String(data.get("strength")).trim(),
-          isActive: data.get("isActive") === "on",
+          isActive: data.has("isActive"),
         }
       );
       onSaved();
@@ -74,11 +75,15 @@ export function MedicineForm({
           maxLength={100}
           defaultValue={medicine?.strength}
         />
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+        <label
+          htmlFor="medicine-active"
+          className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm"
+        >
+          <Checkbox
+            id="medicine-active"
             name="isActive"
             defaultChecked={medicine?.isActive ?? true}
+            disabled={pending}
           />
           Active in catalogue
         </label>

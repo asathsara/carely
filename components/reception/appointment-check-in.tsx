@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { BookingDetails, bookingStatus } from "@/components/reception/booking-details";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -12,9 +13,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Panel } from "@/components/workspace/workspace-ui";
+import { PageTitle, Panel } from "@/components/workspace/workspace-ui";
 import { LoadingRows, SkeletonRows } from "@/components/workspace/loading-skeleton";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
+import { formatPatientDate } from "@/lib/patient-appointments";
 import type {
   ReceptionAppointmentDoctor,
   ReceptionAppointmentSearchResponse,
@@ -55,20 +57,49 @@ export function AppointmentCheckIn() {
     );
   const appointments = data?.appointments ?? [];
   const selected = appointments.find((item) => item.id === selectedId) ?? appointments[0];
+  const filtered = Boolean(search.trim() || doctor);
+  const searchLoading = loading || refreshingSearch;
+
+  async function refreshSearch() {
+    setRefreshingSearch(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshingSearch(false);
+    }
+  }
 
   function find(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (query.trim() === search && page === 1) {
-      setRefreshingSearch(true);
-      void refresh().finally(() => setRefreshingSearch(false));
+      void refreshSearch();
     }
     setSearch(query.trim());
     setPage(1);
     setSelectedId(null);
   }
 
+  function clearFilters() {
+    setQuery("");
+    setSearch("");
+    setDoctor(null);
+    setPage(1);
+    setSelectedId(null);
+  }
+
   return (
     <>
+      <PageTitle
+        title="Appointments & Check-in"
+        description="Find today's booking and check the patient in."
+        action={
+          data && (
+            <time dateTime={data.date} className="text-muted-foreground shrink-0 text-sm">
+              {formatPatientDate(data.date)}
+            </time>
+          )
+        }
+      />
       <form
         onSubmit={find}
         className="bg-card mb-5 grid items-end gap-3 rounded-xl border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]"
@@ -115,8 +146,8 @@ export function AppointmentCheckIn() {
             controlSize="compact"
           />
         </div>
-        <Button type="submit" disabled={loading || refreshingSearch}>
-          {loading || refreshingSearch ? "Finding bookings…" : "Find booking"}
+        <Button type="submit" disabled={searchLoading}>
+          {searchLoading ? "Finding bookings…" : "Find booking"}
         </Button>
         {doctorError && (
           <div className="flex items-center gap-2 sm:col-span-3">
@@ -136,13 +167,13 @@ export function AppointmentCheckIn() {
       </form>
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <Panel title="Today's appointments" className="min-w-0">
-          {loading && (
+          {searchLoading && (
             <LoadingRows
               label="Loading appointments…"
               rowClassName="bg-carely-surface border-0"
             />
           )}
-          {error && (
+          {error && !searchLoading && (
             <div className="space-y-2">
               <p role="alert" className="text-destructive text-sm">
                 Unable to load appointments for today.
@@ -151,16 +182,35 @@ export function AppointmentCheckIn() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => void refresh()}
+                onClick={() => void refreshSearch()}
               >
                 Retry
               </Button>
             </div>
           )}
-          {!error && !loading && appointments.length === 0 && (
-            <p className="text-muted-foreground text-sm">
-              No appointments match this search.
-            </p>
+          {data && !error && !searchLoading && appointments.length === 0 && (
+            <EmptyState
+              compact
+              title={
+                page > 1
+                  ? "No appointments on this page"
+                  : filtered
+                    ? "No appointments match your filters"
+                    : "No appointments today"
+              }
+              action={
+                filtered && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={clearFilters}
+                  >
+                    Clear filters
+                  </Button>
+                )
+              }
+            />
           )}
           <div className="space-y-2">
             {appointments.map((item) => (
@@ -211,14 +261,14 @@ export function AppointmentCheckIn() {
         </Panel>
         <Panel title="Booking details" className="min-w-0 lg:col-span-2">
           {selected ? (
-            <BookingDetails key={selected.id} booking={selected} onCheckedIn={refresh} />
-          ) : loading ? (
+            <BookingDetails key={selected.id} booking={selected} onUpdated={refresh} />
+          ) : searchLoading ? (
             <div aria-hidden="true">
               <SkeletonRows count={1} />
             </div>
           ) : !error ? (
             <p className="text-muted-foreground text-sm">
-              Select a booking to review check-in details.
+              Select a booking to check in the patient or cancel the appointment.
             </p>
           ) : null}
         </Panel>

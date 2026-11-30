@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SelectField } from "@/components/ui/select";
 import {
   createPrescriptionSchema,
   type CreatePrescriptionResponse,
@@ -11,6 +11,11 @@ import {
 } from "@/lib/schemas/prescription";
 
 type DraftItem = { id: number; source: "catalogue" | "outside" };
+
+const medicineSources = [
+  { value: "catalogue", label: "Catalogue medicine" },
+  { value: "outside", label: "Type medicine name" },
+];
 
 export function PrescriptionForm({ encounterId }: { encounterId: string }) {
   const [catalogue, setCatalogue] = useState<PrescriptionCatalogueResponse | null>(null);
@@ -22,6 +27,16 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
   const [issuedId, setIssuedId] = useState("");
   const catalogueLoading = !catalogue && !catalogueError;
   const needsCatalogue = items.some((item) => item.source === "catalogue");
+  const catalogueOptions =
+    catalogue?.medicines.map((medicine) => ({
+      value: medicine.id,
+      label: `${medicine.name} · ${medicine.strength} · ${medicine.form}`,
+    })) ?? [];
+  let cataloguePlaceholder = "Select a medicine";
+  if (catalogueLoading) cataloguePlaceholder = "Loading the medicine catalogue…";
+  else if (catalogueError) cataloguePlaceholder = "Catalogue unavailable";
+  else if (!catalogueOptions.length)
+    cataloguePlaceholder = "No catalogue medicines available";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -108,54 +123,29 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
               aria-label={`Medicine ${index + 1}`}
               className="space-y-3 rounded-lg border p-4"
             >
-              <label className="block text-sm" htmlFor={`${prefix}-source`}>
-                Medicine source
-              </label>
-              <select
+              <SelectField
                 id={`${prefix}-source`}
-                className="bg-card w-full rounded-lg border p-2 text-sm"
+                label="Medicine source"
+                items={medicineSources}
                 value={source}
-                onChange={(event) => {
-                  const source =
-                    event.target.value === "outside" ? "outside" : "catalogue";
+                disabled={pending}
+                onValueChange={(source) => {
+                  if (source !== "catalogue" && source !== "outside") return;
                   setItems((current) =>
                     current.map((item) => (item.id === id ? { ...item, source } : item))
                   );
                 }}
-              >
-                <option value="catalogue">Catalogue medicine</option>
-                <option value="outside">Type medicine name</option>
-              </select>
+              />
               {source === "catalogue" ? (
-                <div className="space-y-2">
-                  <label className="block text-sm" htmlFor={`${prefix}-medicineId`}>
-                    Medicine
-                  </label>
-                  {catalogueLoading ? (
-                    <Skeleton className="h-9 w-full" aria-hidden="true" />
-                  ) : (
-                    <select
-                      id={`${prefix}-medicineId`}
-                      name={`${prefix}-medicineId`}
-                      className="bg-card w-full rounded-lg border p-2 text-sm"
-                      defaultValue=""
-                      required
-                    >
-                      <option value="" disabled>
-                        {catalogue?.medicines.length
-                          ? "Select a medicine"
-                          : catalogueError
-                            ? "Catalogue unavailable"
-                            : "No catalogue medicines available"}
-                      </option>
-                      {catalogue?.medicines.map((medicine) => (
-                        <option key={medicine.id} value={medicine.id}>
-                          {medicine.name} · {medicine.strength} · {medicine.form}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
+                <SelectField
+                  id={`${prefix}-medicineId`}
+                  name={`${prefix}-medicineId`}
+                  label="Medicine"
+                  placeholder={cataloguePlaceholder}
+                  items={catalogueOptions}
+                  disabled={pending || catalogueLoading}
+                  required
+                />
               ) : (
                 <Input
                   id={`${prefix}-medicineName`}

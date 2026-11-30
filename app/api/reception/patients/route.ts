@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import {
   receptionError,
   receptionHeaders,
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
         {
           error: "Please provide a full name and valid patient details.",
           details: parsed.error.issues,
+          fieldErrors: z.flattenError(parsed.error).fieldErrors,
         },
         { status: 400, headers: receptionHeaders }
       );

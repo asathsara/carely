@@ -1,6 +1,7 @@
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { adminConfigActions } from "@/lib/audit/actions/admin-config";
 import { db } from "@/lib/db";
+import type { DbTransaction } from "@/lib/db/types";
 import { specialty } from "@/lib/db/schema/specialty";
 import { visitReason } from "@/lib/db/schema/visit-reason";
 import { appointment } from "@/lib/db/schema/appointment";
@@ -17,9 +18,14 @@ function requireAdmin(actor: Actor) {
   if (actor.role !== "admin") throw new ServiceError("Forbidden.", 403, "FORBIDDEN");
 }
 
-async function ensureSpecialty(specialtyId: string) {
-  const [selected] = await db.select({ id: specialty.id }).from(specialty).where(eq(specialty.id, specialtyId)).limit(1);
+async function ensureSpecialty(specialtyId: string, tx: DbTransaction) {
+  const [selected] = await tx
+    .select({ name: specialty.name })
+    .from(specialty)
+    .where(eq(specialty.id, specialtyId))
+    .for("key share");
   if (!selected) throw new ServiceError("Specialty not found.", 404, "SPECIALTY_NOT_FOUND");
+  return selected;
 }
 
 export async function listVisitReasons() {
@@ -32,7 +38,12 @@ export async function listVisitReasons() {
 
 export async function listPatientVisitReasons() {
   return db
-    .select({ id: visitReason.id, name: visitReason.name, specialtyName: specialty.name })
+    .select({
+      id: visitReason.id,
+      name: visitReason.name,
+      specialtyId: visitReason.specialtyId,
+      specialtyName: specialty.name,
+    })
     .from(visitReason)
     .innerJoin(specialty, eq(visitReason.specialtyId, specialty.id))
     .where(eq(visitReason.isActive, true))
@@ -80,20 +91,20 @@ export async function findDoctorsForReason(reasonId: string) {
 
 export async function createVisitReason(input: VisitReasonInput, actor: Actor) {
   requireAdmin(actor);
-  await ensureSpecialty(input.specialtyId);
   return db.transaction(async (tx) => {
     await assertActiveActor(actor, tx);
+    const selectedSpecialty = await ensureSpecialty(input.specialtyId, tx);
     const [created] = await tx.insert(visitReason).values(input).returning();
     await recordAudit(tx, { actorId: actor.userId, action: adminConfigActions.visitReasonCreated, targetType: "visit_reason", targetId: created.id });
-    return created;
+    return { ...created, specialtyName: selectedSpecialty.name };
   });
 }
 
 export async function updateVisitReason(id: string, input: VisitReasonInput, actor: Actor) {
   requireAdmin(actor);
-  await ensureSpecialty(input.specialtyId);
   return db.transaction(async (tx) => {
     await assertActiveActor(actor, tx);
+    const selectedSpecialty = await ensureSpecialty(input.specialtyId, tx);
     const [current] = await tx
       .select()
       .from(visitReason)
@@ -108,7 +119,7 @@ export async function updateVisitReason(id: string, input: VisitReasonInput, act
     if (changedFields.length) {
       await recordAudit(tx, { actorId: actor.userId, action: adminConfigActions.visitReasonUpdated, targetType: "visit_reason", targetId: id, metadata: { changedFields } });
     }
-    return updated;
+    return { ...updated, specialtyName: selectedSpecialty.name };
   });
 }
 
@@ -116,18 +127,26 @@ export async function deleteVisitReason(id: string, actor: Actor) {
   requireAdmin(actor);
   return db.transaction(async (tx) => {
     await assertActiveActor(actor, tx);
+    // Serialize the reference check with inserts that take a foreign-key lock.
+    const [current] = await tx
+      .select({ id: visitReason.id })
+      .from(visitReason)
+      .where(eq(visitReason.id, id))
+      .for("update");
+    if (!current) throw new ServiceError("Visit reason not found.", 404, "NOT_FOUND");
+
     const [appointmentReference] = await tx
-      .select({ total: count() })
+      .select({ id: appointment.id })
       .from(appointment)
-      .where(eq(appointment.visitReasonId, id));
-    if (Number(appointmentReference.total) > 0) {
+      .where(eq(appointment.visitReasonId, id))
+      .limit(1);
+    if (appointmentReference) {
       throw new ServiceError(
-        "Visit reason is referenced by one or more appointments.",
+        "This visit reason is linked to an appointment and cannot be deleted.",
         409,
         "VISIT_REASON_IN_USE"
       );
     }
-    const [deleted] = await tx.delete(visitReason).where(eq(visitReason.id, id)).returning();
-    if (!deleted) throw new ServiceError("Visit reason not found.", 404, "NOT_FOUND");
+    await tx.delete(visitReason).where(eq(visitReason.id, id));
   });
 }

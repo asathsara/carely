@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CancelAppointmentDialog } from "@/components/reception/cancel-appointment-dialog";
+import {
+  PatientAppointmentLookup,
+  PatientAppointments,
+} from "@/components/reception/patient-appointments";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -17,6 +22,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Panel } from "@/components/workspace/workspace-ui";
 import { formatPatientDate, formatSession } from "@/lib/patient-appointments";
 import type {
@@ -56,7 +62,10 @@ export function OnSiteChanneling() {
   } | null>(null);
   const [patientPickerOpen, setPatientPickerOpen] = useState(false);
   const [patientQuery, setPatientQuery] = useState("");
-  const [patientMatches, setPatientMatches] = useState<ReceptionPatientSummary[]>([]);
+  const [patientMatches, setPatientMatches] = useState<ReceptionPatientSummary[] | null>(
+    null
+  );
+  const [patientSearchError, setPatientSearchError] = useState("");
   const [bookingDoctor, setBookingDoctor] = useState<PatientDoctorOption | null>(null);
   const [openDates, setOpenDates] = useState<OpenDateEntry[]>([]);
   const [selectedDate, setSelectedDate] = useState("");
@@ -123,6 +132,8 @@ export function OnSiteChanneling() {
   async function findPatients() {
     const term = patientQuery.trim();
     if (!term || pending) return;
+    setPatientMatches(null);
+    setPatientSearchError("");
     setPending(true);
     try {
       const response = await fetch(
@@ -135,9 +146,8 @@ export function OnSiteChanneling() {
         await response.json();
       if (!response.ok) throw new Error(data.error ?? "Unable to search patients.");
       setPatientMatches(data.patients ?? []);
-      setBookingError("");
     } catch (cause) {
-      setBookingError(
+      setPatientSearchError(
         cause instanceof Error ? cause.message : "Unable to search patients."
       );
     } finally {
@@ -199,28 +209,10 @@ export function OnSiteChanneling() {
     }
   }
 
-  async function cancelReceipt() {
-    if (!receipt) return;
-    setPending(true);
-    setBookingError("");
-    try {
-      const response = await fetch(
-        `/api/appointments/${encodeURIComponent(receipt.id)}/cancel`,
-        {
-          method: "POST",
-        }
-      );
-      const data: { success?: boolean; error?: string } = await response.json();
-      if (!response.ok || !data.success)
-        throw new Error(data.error ?? "Unable to cancel appointment.");
-      setReceipt((current) => (current ? { ...current, status: "cancelled" } : null));
-    } catch (cause) {
-      setBookingError(
-        cause instanceof Error ? cause.message : "Unable to cancel appointment."
-      );
-    } finally {
-      setPending(false);
-    }
+  function markReceiptCancelled(id: string) {
+    setReceipt((current) =>
+      current?.id === id ? { ...current, status: "cancelled" } : current
+    );
   }
 
   const receiptDoctor = doctors?.find((doctor) => doctor.id === receipt?.doctorId);
@@ -229,22 +221,22 @@ export function OnSiteChanneling() {
   const selectedPatientError =
     patientError?.id === patientId ? patientError?.message : undefined;
 
-  if (!patientId && !selectedPatient) {
-    return (
-      <Panel title="Select a patient">
-        <p className="text-muted-foreground text-sm">
-          Start from walk-in registration or search for an existing patient before
-          channeling.
-        </p>
-        <Button className="mt-4" onClick={() => router.push("/reception/register")}>
-          Go to walk-in registration
-        </Button>
-      </Panel>
-    );
-  }
-
   return (
     <div className="space-y-5">
+      {(!patientId || selectedPatientError) && (
+        <>
+          <Panel title="Select a patient">
+            <p className="text-muted-foreground text-sm">
+              Start from walk-in registration or search for an existing patient before
+              channeling.
+            </p>
+            <Button className="mt-4" onClick={() => router.push("/reception/register")}>
+              Go to walk-in registration
+            </Button>
+          </Panel>
+          <PatientAppointmentLookup />
+        </>
+      )}
       {selectedPatientError && (
         <p role="alert" className="text-destructive text-sm">
           {selectedPatientError}
@@ -292,8 +284,20 @@ export function OnSiteChanneling() {
                   {pending ? "Searching…" : "Find"}
                 </Button>
               </div>
+              {patientSearchError && (
+                <p role="alert" className="text-destructive text-sm">
+                  {patientSearchError}
+                </p>
+              )}
+              {!pending && patientMatches?.length === 0 && (
+                <EmptyState
+                  compact
+                  title="No patients match your search"
+                  description="Try another name, phone number, or patient number."
+                />
+              )}
               <div className="space-y-2">
-                {patientMatches.map((match) => (
+                {patientMatches?.map((match) => (
                   <Button
                     key={match.id}
                     variant="outline"
@@ -314,7 +318,7 @@ export function OnSiteChanneling() {
           </Dialog>
         </Card>
       )}
-      {receipt && selectedPatient && (
+      {receipt && selectedPatient && receipt.patientId === selectedPatient.id && (
         <Panel
           title={
             receipt.status === "cancelled" ? "Appointment cancelled" : "Booking saved"
@@ -335,21 +339,31 @@ export function OnSiteChanneling() {
               ? "This appointment is cancelled and its token will not be reused."
               : "The appointment is saved. Check-in is handled separately at arrival."}
           </p>
-          {bookingError && (
-            <p role="alert" className="text-destructive mt-3 text-sm">
-              {bookingError}
-            </p>
-          )}
           {receipt.status === "booked" && (
-            <Button
-              variant="outline"
-              className="mt-4"
-              disabled={pending}
-              onClick={() => void cancelReceipt()}
-            >
-              {pending ? "Cancelling..." : "Cancel appointment"}
-            </Button>
+            <div className="mt-4">
+              <CancelAppointmentDialog
+                key={receipt.id}
+                booking={{
+                  id: receipt.id,
+                  patientName: selectedPatient.fullName,
+                  doctorName: receiptDoctor?.name ?? "the doctor",
+                  date: receipt.appointmentDate,
+                  appointmentNo: receipt.appointmentNo,
+                }}
+                onCancelled={() => markReceiptCancelled(receipt.id)}
+              />
+            </div>
           )}
+        </Panel>
+      )}
+      {selectedPatient && (
+        <Panel title="Patient appointments">
+          <PatientAppointments
+            key={selectedPatient.patientNo}
+            patientNo={selectedPatient.patientNo}
+            refreshKey={receipt ? `${receipt.id}:${receipt.status}` : undefined}
+            onCancelled={markReceiptCancelled}
+          />
         </Panel>
       )}
       {selectedPatient && (
@@ -392,9 +406,7 @@ export function OnSiteChanneling() {
                 ))}
               </div>
             ) : (
-              <p className="text-muted-foreground text-sm">
-                No active doctors are available.
-              </p>
+              <EmptyState compact title="No active doctors available" />
             )}
           </Panel>
           <DialogContent>
@@ -425,9 +437,11 @@ export function OnSiteChanneling() {
                 </Button>
               ))}
               {!pending && openDates.length === 0 && !bookingError && (
-                <p className="text-muted-foreground text-sm">
-                  No open clinic dates are available in the next 14 days.
-                </p>
+                <EmptyState
+                  compact
+                  title="No open clinic dates"
+                  description="This doctor has no available appointments in the next 14 days."
+                />
               )}
             </div>
             {bookingError && (

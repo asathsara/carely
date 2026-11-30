@@ -11,7 +11,6 @@ export default function PatientRegistrationPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Front desk"
         title="Walk-in Registration"
         description="Register a walk-in patient or find an existing record."
       />

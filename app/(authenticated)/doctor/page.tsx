@@ -9,7 +9,6 @@ export default function DoctorDashboardPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Clinical workspace"
         title="Assigned Patients"
         description="Open visits after nurse intake and complete consultations after recording a clinical note."
       />

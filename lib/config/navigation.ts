@@ -13,6 +13,7 @@ import {
   ScrollText,
   Search,
   Settings,
+  Stethoscope,
   UserPlus,
   UserRound,
   Users,
@@ -20,7 +21,7 @@ import {
 
 export type NavItem = { href: string; icon: LucideIcon; label: string };
 
-export const roleNavigation: Record<string, NavItem[]> = {
+export const roleNavigation = {
   patient: [
     { label: "Dashboard", href: "/patient", icon: LayoutDashboard },
     { label: "Find a Doctor", href: "/patient/book", icon: Search },
@@ -53,12 +54,14 @@ export const roleNavigation: Record<string, NavItem[]> = {
   ],
   admin: [
     { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
+    { label: "Appointments", href: "/admin/appointments", icon: CalendarDays },
     { label: "Staff Management", href: "/admin/staff", icon: Users },
+    { label: "Specialties", href: "/admin/specialties", icon: Stethoscope },
     { label: "System Settings", href: "/admin/settings", icon: Settings },
     { label: "Audit Trail", href: "/admin/audit", icon: ScrollText },
-    { label: "Doctor Finder", href: "/admin/doctor-finder", icon: Search },
+    { label: "Visit Reasons", href: "/admin/doctor-finder", icon: ClipboardPlus },
   ],
-};
+} satisfies Record<string, NavItem[]>;
 
 export function getDefaultRouteForRole(role?: string | null): string {
   switch (role) {

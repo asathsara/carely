@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingDashboard } from "@/components/workspace/loading-skeleton";
 import { PageTitle, Panel, StatCards } from "@/components/workspace/workspace-ui";
 import { requireRole } from "@/lib/auth-guard";
@@ -39,9 +40,7 @@ async function AdminOverview() {
         <Panel title="Recent activity" className="min-w-0 lg:col-span-2">
           <div className="space-y-3">
             {entries.length === 0 && (
-              <p className="text-muted-foreground text-sm">
-                No audit events recorded yet.
-              </p>
+              <EmptyState compact title="No recent audit activity" />
             )}
             {entries.map((entry) => (
               <article
@@ -90,7 +89,6 @@ export default function AdminDashboardPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Administration"
         title="Hospital Overview"
         description="Staff and hospital operations at a glance."
       />

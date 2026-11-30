@@ -32,7 +32,6 @@ export default async function DoctorLayout({ children }: { children: ReactNode }
       role="doctor"
       user={{
         name: session.user.name,
-        detail: "Doctor",
         initials,
       }}
     >

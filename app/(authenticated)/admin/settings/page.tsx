@@ -8,11 +8,7 @@ export const instant = false;
 export default function AdminSettingsPage() {
   return (
     <>
-      <PageTitle
-        eyebrow="Administration"
-        title="System Settings"
-        description="Manage hospital details."
-      />
+      <PageTitle title="System Settings" description="Manage hospital details." />
       <div className="max-w-3xl">
         <HospitalDetailsForm />
       </div>

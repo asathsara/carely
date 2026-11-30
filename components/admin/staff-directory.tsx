@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { Loader2, Mail, Plus, UserCheck, UserX } from "lucide-react";
+import { DoctorSpecialtyDialog } from "@/components/admin/doctor-specialty-dialog";
+import { SpecialtySelect } from "@/components/admin/specialty-select";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -25,11 +28,6 @@ import {
   type StaffListItem,
   type StaffRole,
 } from "@/lib/schemas/staff";
-
-interface SpecialtyOption {
-  id: string;
-  name: string;
-}
 
 const AVAILABLE_ROLES: { value: StaffRole; label: string }[] = [
   { value: "doctor", label: "Doctor" },
@@ -71,10 +69,8 @@ function StaffDirectorySkeleton() {
 
 export function StaffDirectory() {
   const [staff, setStaff] = useState<StaffListItem[] | null>(null);
-  const [specialties, setSpecialties] = useState<SpecialtyOption[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [directoryError, setDirectoryError] = useState("");
-  const directoryRequest = useRef<AbortController | null>(null);
+  const [directoryRequest, setDirectoryRequest] = useState(0);
   const [query, setQuery] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
 
@@ -88,8 +84,8 @@ export function StaffDirectory() {
     register,
     control,
     handleSubmit,
-    watch,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<CreateStaffInput>({
     resolver: zodResolver(createStaffSchema),
@@ -102,53 +98,35 @@ export function StaffDirectory() {
     },
   });
 
-  const selectedRole = watch("role");
+  const selectedRole = useWatch({ control, name: "role" });
 
   const roleItems = AVAILABLE_ROLES.map((r) => ({
     value: r.value,
     label: r.label,
   }));
 
-  const specialtyItems = specialties.map((s) => ({
-    value: s.id,
-    label: s.name,
-  }));
-
-  const loadData = useCallback(async () => {
-    directoryRequest.current?.abort();
-    const request = new AbortController();
-    directoryRequest.current = request;
-    const { signal } = request;
-    setIsLoading(true);
-    setDirectoryError("");
-    try {
-      const [staffRes, specialtiesRes] = await Promise.all([
-        fetch("/api/admin/staff", { signal }),
-        fetch("/api/admin/specialties", { signal }),
-      ]);
-      if (staffRes.ok) {
-        const staffData = await staffRes.json();
-        if (!signal.aborted) setStaff(staffData.staff || []);
-      }
-      if (specialtiesRes.ok) {
-        const specialtiesData = await specialtiesRes.json();
-        if (!signal.aborted) setSpecialties(specialtiesData.specialties || []);
-      }
-      if (!staffRes.ok) throw new Error("Unable to load the staff directory.");
-    } catch {
-      if (!signal.aborted) setDirectoryError("Unable to load the staff directory.");
-    } finally {
-      if (!signal.aborted) setIsLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void loadData();
-    return () => directoryRequest.current?.abort();
-  }, [loadData]);
+    const request = new AbortController();
+    const { signal } = request;
+    void fetch("/api/admin/staff", { cache: "no-store", signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load the staff directory.");
+        const data: { staff?: StaffListItem[] } = await response.json();
+        if (!signal.aborted) setStaff(data.staff ?? []);
+      })
+      .catch(() => {
+        if (!signal.aborted) setDirectoryError("Unable to load the staff directory.");
+      });
+    return () => request.abort();
+  }, [directoryRequest]);
+
+  function reloadDirectory() {
+    setDirectoryError("");
+    setDirectoryRequest((current) => current + 1);
+  }
 
   const filtered = (staff ?? []).filter((item) =>
-    `${item.name} ${item.email} ${item.department} ${item.role}`
+    `${item.name} ${item.email} ${item.role === "doctor" ? item.specialty?.name ?? "Unassigned" : item.department} ${item.role}`
       .toLowerCase()
       .includes(query.trim().toLowerCase())
   );
@@ -159,10 +137,11 @@ export function StaffDirectory() {
       email: "",
       role: "nurse",
       department: "",
-      specialtyId: specialties[0]?.id || "",
+      specialtyId: "",
     });
     setMessage("");
     setError("");
+    setInviteWarning("");
     setShowAddForm(true);
   }
 
@@ -196,7 +175,7 @@ export function StaffDirectory() {
 
       setShowAddForm(false);
       reset();
-      await loadData();
+      reloadDirectory();
     } catch {
       setError("Network error while creating staff member.");
     }
@@ -291,6 +270,15 @@ export function StaffDirectory() {
         </div>
       )}
 
+      {inviteWarning && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+        >
+          {inviteWarning}
+        </div>
+      )}
+
       {error && (
         <div
           role="alert"
@@ -302,7 +290,11 @@ export function StaffDirectory() {
 
       {showAddForm && (
         <Panel title="Add New Staff Member">
-          <form onSubmit={handleSubmit(handleCreateStaff)} className="space-y-5" noValidate>
+          <form
+            onSubmit={(event) => void handleSubmit(handleCreateStaff)(event)}
+            className="space-y-5"
+            noValidate
+          >
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
                 id="new-staff-name"
@@ -338,7 +330,9 @@ export function StaffDirectory() {
                       items={roleItems}
                       value={field.value}
                       onValueChange={(val) => {
-                        if (val) field.onChange(val as StaffRole);
+                        if (!val) return;
+                        field.onChange(val as StaffRole);
+                        if (val !== "doctor") setValue("specialtyId", "");
                       }}
                     >
                       <SelectTrigger id="new-staff-role">
@@ -360,43 +354,21 @@ export function StaffDirectory() {
               </div>
 
               {selectedRole === "doctor" ? (
-                <div className="space-y-1.5">
-                  <label htmlFor="new-staff-specialty" className="block text-xs font-semibold">
-                    Medical Specialty <span className="text-rose-500">*</span>
-                  </label>
-                  <Controller
-                    name="specialtyId"
-                    control={control}
-                    render={({ field }) => (
-                      <Select
-                        items={specialtyItems}
-                        value={field.value || ""}
-                        onValueChange={field.onChange}
-                      >
-                        <SelectTrigger id="new-staff-specialty">
-                          <SelectValue placeholder="Select specialty">
-                            {(val) =>
-                              specialties.find((s) => s.id === val)?.name ||
-                              "Select specialty"
-                            }
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {specialties.map((s) => (
-                            <SelectItem key={s.id} value={s.id}>
-                              {s.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {errors.specialtyId && (
-                    <p className="text-destructive text-xs">
-                      {errors.specialtyId.message}
-                    </p>
+                <Controller
+                  name="specialtyId"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <SpecialtySelect
+                      id="new-staff-specialty"
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      triggerRef={field.ref}
+                      disabled={isSubmitting}
+                      error={fieldState.error?.message}
+                    />
                   )}
-                </div>
+                />
               ) : (
                 <Input
                   id="new-staff-dept"
@@ -456,12 +428,12 @@ export function StaffDirectory() {
             <p role="alert" className="text-destructive text-sm">
               {directoryError}
             </p>
-            <Button variant="outline" size="sm" onClick={() => void loadData()}>
+            <Button variant="outline" size="sm" onClick={reloadDirectory}>
               Try again
             </Button>
           </div>
         )}
-        {isLoading && staff === null && <StaffDirectorySkeleton />}
+        {staff === null && !directoryError && <StaffDirectorySkeleton />}
         {staff !== null && (
           <div className="space-y-3">
             {filtered.map((member) => (
@@ -493,8 +465,33 @@ export function StaffDirectory() {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-muted-foreground text-xs xl:sr-only">Department</dt>
-                    <dd className="mt-1 xl:mt-0">{member.department}</dd>
+                    <dt className="text-muted-foreground text-xs xl:sr-only">
+                      {member.role === "doctor" ? "Specialty" : "Department"}
+                    </dt>
+                    <dd className="mt-1 xl:mt-0">
+                      {member.role === "doctor" ? (
+                        <div className="space-y-0.5">
+                          <p>{member.specialty?.name ?? "Unassigned"}</p>
+                          <DoctorSpecialtyDialog
+                            member={member}
+                            onSaved={(specialty) => {
+                              setStaff(
+                                (current) =>
+                                  current?.map((item) =>
+                                    item.id === member.id
+                                      ? { ...item, specialty, department: specialty.name }
+                                      : item
+                                  ) ?? null
+                              );
+                              setError("");
+                              setMessage(`Specialty updated for ${member.name}.`);
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        member.department
+                      )}
+                    </dd>
                   </div>
                 </dl>
 
@@ -559,10 +556,32 @@ export function StaffDirectory() {
               </article>
             ))}
 
-            {!filtered.length && (
-              <p role="status" className="text-muted-foreground py-8 text-center text-sm">
-                No staff members found matching your search.
-              </p>
+            {!directoryError && !filtered.length && (
+              <EmptyState
+                compact
+                title={
+                  staff.length
+                    ? "No staff members match your search"
+                    : "No staff members in the directory yet"
+                }
+                description={
+                  staff.length
+                    ? undefined
+                    : "Add a staff member to send them an invitation."
+                }
+                action={
+                  staff.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setQuery("")}
+                    >
+                      Clear search
+                    </Button>
+                  )
+                }
+              />
             )}
           </div>
         )}

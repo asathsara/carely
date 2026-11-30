@@ -1,11 +1,17 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
+import {
+  PatientDetailsForm,
+  patientGenderLabel,
+} from "@/components/patient/patient-details-form";
 
 import {
   Dialog,
@@ -19,6 +25,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/workspace/workspace-ui";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
+import { colomboNow } from "@/lib/clinic-time";
+import { formatPatientDate } from "@/lib/patient-appointments";
+import { savePatientDetails } from "@/lib/patient-profile";
+import type { PatientDetailErrors } from "@/lib/schemas/patient-update";
 import type {
   ReceptionPatientDetails,
   ReceptionPatientSummary,
@@ -49,11 +59,20 @@ function compact(values: RegistrationValues) {
 export function PatientRegistration() {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [patients, setPatients] = useState<ReceptionPatientSummary[]>([]);
+  const [patients, setPatients] = useState<ReceptionPatientSummary[] | null>(null);
   const [selected, setSelected] = useState<ReceptionPatientDetails | null>(null);
   const [searchError, setSearchError] = useState("");
   const [registrationError, setRegistrationError] = useState("");
-  const [pending, setPending] = useState<"search" | "register" | null>(null);
+  const [registrationFieldErrors, setRegistrationFieldErrors] =
+    useState<PatientDetailErrors>({});
+  const [birthDate, setBirthDate] = useState("");
+  const [editingPatient, setEditingPatient] = useState<ReceptionPatientDetails | null>(
+    null
+  );
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [patientUpdated, setPatientUpdated] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const [pending, setPending] = useState<"search" | "details" | "register" | null>(null);
   const [duplicateCandidates, setDuplicateCandidates] = useState<
     ReceptionPatientSummary[]
   >([]);
@@ -69,6 +88,9 @@ export function PatientRegistration() {
   }
 
   async function loadDetails(patientId: string) {
+    if (pending) return;
+    setPending("details");
+    setPatientUpdated(false);
     try {
       const response = await fetch(
         `/api/reception/patients/${encodeURIComponent(patientId)}`,
@@ -84,6 +106,8 @@ export function PatientRegistration() {
       setSearchError("");
     } catch (cause) {
       setSearchError(cause instanceof Error ? cause.message : "Unable to load patient.");
+    } finally {
+      setPending(null);
     }
   }
 
@@ -94,6 +118,7 @@ export function PatientRegistration() {
     setPending("search");
     setSearchError("");
     setSelected(null);
+    setPatientUpdated(false);
     try {
       const response = await fetch(
         `/api/reception/patients/search?q=${encodeURIComponent(term)}`,
@@ -105,10 +130,8 @@ export function PatientRegistration() {
         await response.json();
       if (!response.ok) throw new Error(data.error ?? "Unable to search patients.");
       setPatients(data.patients ?? []);
-      if ((data.patients?.length ?? 0) === 0)
-        setSearchError("No matching patient records.");
     } catch (cause) {
-      setPatients([]);
+      setPatients(null);
       setSearchError(
         cause instanceof Error ? cause.message : "Unable to search patients."
       );
@@ -131,6 +154,7 @@ export function PatientRegistration() {
     if (pending) return;
     setPending("register");
     setRegistrationError("");
+    setRegistrationFieldErrors({});
     try {
       const response = await fetch("/api/reception/patients", {
         method: "POST",
@@ -141,6 +165,7 @@ export function PatientRegistration() {
         patient?: ReceptionPatientSummary;
         duplicateCandidates?: ReceptionPatientSummary[];
         error?: string;
+        fieldErrors?: PatientDetailErrors;
       } = await response.json();
       if (response.status === 409 && data.duplicateCandidates) {
         setRegistrationDraft(values);
@@ -148,6 +173,7 @@ export function PatientRegistration() {
         return;
       }
       if (!response.ok || !data.patient) {
+        setRegistrationFieldErrors(data.fieldErrors ?? {});
         throw new Error(data.error ?? "Unable to register patient.");
       }
       setDuplicateCandidates([]);
@@ -196,7 +222,7 @@ export function PatientRegistration() {
         </Button>
       </form>
       {searchError && (
-        <p role="status" className="text-muted-foreground mb-4 text-sm">
+        <p role="alert" className="text-destructive mb-4 text-sm">
           {searchError}
         </p>
       )}
@@ -204,6 +230,8 @@ export function PatientRegistration() {
         <Panel title="Existing patient">
           {isSearching ? (
             <LoadingRows label="Searching patient records…" count={2} />
+          ) : pending === "details" ? (
+            <LoadingRows label="Loading patient details…" count={1} />
           ) : selected ? (
             <Card className="bg-secondary border-0 p-4">
               <div className="flex items-start gap-3">
@@ -214,7 +242,13 @@ export function PatientRegistration() {
                     {selected.patientNo}
                   </p>
                   <p className="text-muted-foreground mt-2 text-sm">
-                    DOB: {selected.dateOfBirth ?? "Not recorded"}
+                    DOB:{" "}
+                    {selected.dateOfBirth
+                      ? formatPatientDate(selected.dateOfBirth)
+                      : "Not recorded"}
+                  </p>
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    Gender: {patientGenderLabel(selected.gender)}
                   </p>
                   <p className="text-muted-foreground mt-1 text-sm">
                     Phone: {selected.phone ?? "Not recorded"}
@@ -227,15 +261,29 @@ export function PatientRegistration() {
                 </div>
                 <Badge>{selected.hasPortalAccount ? "Portal linked" : "Walk-in"}</Badge>
               </div>
-              <Button
-                fullWidth
-                className="mt-4"
-                onClick={() => continueWith(selected.id)}
-              >
-                Use this patient
-              </Button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button onClick={() => continueWith(selected.id)}>
+                  Use this patient
+                </Button>
+                <Button
+                  ref={editButton}
+                  variant="outline"
+                  disabled={pending !== null}
+                  onClick={() => {
+                    setPatientUpdated(false);
+                    setEditingPatient(selected);
+                  }}
+                >
+                  Edit patient details
+                </Button>
+              </div>
+              {patientUpdated && (
+                <p role="status" className="text-primary mt-3 text-sm">
+                  Patient details saved.
+                </p>
+              )}
             </Card>
-          ) : patients.length > 0 ? (
+          ) : patients?.length ? (
             <div className="space-y-3">
               {patients.map((patient) => (
                 <button
@@ -255,11 +303,17 @@ export function PatientRegistration() {
                 </button>
               ))}
             </div>
-          ) : (
+          ) : patients && !searchError ? (
+            <EmptyState
+              compact
+              title="No patient records match your search"
+              description="Try another name, phone number, or patient number. You can register a new walk-in patient here."
+            />
+          ) : !searchError ? (
             <p className="text-muted-foreground py-6 text-sm">
               Search by patient number, phone number, or name to find an existing record.
             </p>
-          )}
+          ) : null}
         </Panel>
         <Panel title="New walk-in patient">
           <form onSubmit={submitRegistration} className="space-y-4">
@@ -272,14 +326,18 @@ export function PatientRegistration() {
               maxLength={120}
               autoComplete="name"
               required
+              error={registrationFieldErrors.fullName?.[0]}
             />
-            <Input
+            <DatePicker
               id="registration-dob"
               name="dateOfBirth"
               label="Date of birth (optional)"
-              showLabel
-              type="date"
-              max={new Date().toISOString().slice(0, 10)}
+              placeholder="Not recorded"
+              maxDate={colomboNow().date}
+              disabled={isRegistering}
+              value={birthDate}
+              error={registrationFieldErrors.dateOfBirth?.[0]}
+              onChange={setBirthDate}
             />
             <Input
               id="registration-phone"
@@ -290,6 +348,7 @@ export function PatientRegistration() {
               placeholder="+94"
               autoComplete="tel"
               maxLength={24}
+              error={registrationFieldErrors.phone?.[0]}
             />
             <Input
               id="registration-address"
@@ -299,6 +358,7 @@ export function PatientRegistration() {
               placeholder="Street, city"
               autoComplete="street-address"
               maxLength={240}
+              error={registrationFieldErrors.address?.[0]}
             />
             {registrationError && (
               <p role="alert" className="text-destructive text-sm">
@@ -315,6 +375,50 @@ export function PatientRegistration() {
           </form>
         </Panel>
       </div>
+      <Dialog
+        open={editingPatient !== null}
+        onOpenChange={(open) => {
+          if (!open && !savingDetails) setEditingPatient(null);
+        }}
+      >
+        <DialogContent showCloseButton={!savingDetails} finalFocus={editButton}>
+          <DialogHeader>
+            <DialogTitle>Edit patient details</DialogTitle>
+            <DialogDescription>
+              {editingPatient?.fullName} · {editingPatient?.patientNo}
+            </DialogDescription>
+          </DialogHeader>
+          {editingPatient && (
+            <PatientDetailsForm
+              key={editingPatient.id}
+              details={editingPatient}
+              idPrefix="reception-edit"
+              saveLabel="Save patient details"
+              onCancel={() => setEditingPatient(null)}
+              onPendingChange={setSavingDetails}
+              onSave={async (changes) => {
+                const result = await savePatientDetails<
+                  Omit<ReceptionPatientDetails, "hasPortalAccount">
+                >(
+                  `/api/reception/patients/${encodeURIComponent(editingPatient.id)}`,
+                  changes
+                );
+                if ("error" in result) return result;
+                const updated = { ...editingPatient, ...result.patient };
+                setSelected(updated);
+                setPatients(
+                  (current) =>
+                    current?.map((item) => (item.id === updated.id ? updated : item)) ??
+                    null
+                );
+                setEditingPatient(null);
+                setPatientUpdated(true);
+                return { patient: updated };
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={duplicateCandidates.length > 0}
         onOpenChange={(open) => {

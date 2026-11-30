@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SelectField } from "@/components/ui/select";
 import { Panel } from "@/components/workspace/workspace-ui";
 import { StockItemForm } from "./stock-item-form";
 import { StockBadge } from "./stock-badge";
@@ -76,10 +78,12 @@ function MedicineBatches({
               </div>
             </article>
           ))}
-          {data && !data.batches.length && (
-            <p className="text-muted-foreground text-sm">
-              No stock batches received yet.
-            </p>
+          {data && !loading && !error && !data.batches.length && (
+            <EmptyState
+              compact
+              title="No stock batches received yet"
+              description="Use the Receive stock form to add the first batch."
+            />
           )}
         </div>
       </Panel>
@@ -107,39 +111,35 @@ export function StockEditor() {
           </Button>
         </p>
       )}
-      {data && !medicine && (
-        <p>
-          No medicines yet.{" "}
-          <Link href="/pharmacy" className="text-primary underline">
-            Add a medicine
-          </Link>{" "}
-          before receiving stock.
-        </p>
+      {data && !error && !medicine && (
+        <EmptyState
+          title="No medicines available to stock"
+          description="Add a medicine to the catalogue before receiving stock."
+          action={
+            <Link href="/pharmacy" className={buttonVariants({ variant: "outline" })}>
+              Open medicine inventory
+            </Link>
+          }
+        />
       )}
       {medicine && data && (
         <>
           <div className="bg-card space-y-3 rounded-xl border p-4">
-            <label htmlFor="stock-medicine" className="block text-sm font-semibold">
-              Select medicine
-            </label>
-            <select
+            <SelectField
               id="stock-medicine"
-              className="bg-card w-full rounded-lg border p-3 text-sm"
+              label="Select medicine"
+              items={data.medicines.map((item) => ({
+                value: item.id,
+                label: `${item.name} · ${item.strength}${item.isActive ? "" : " (inactive)"}`,
+              }))}
               value={medicine.id}
-              onChange={(event) =>
-                router.replace(
-                  `/pharmacy/stock?medicine=${encodeURIComponent(event.target.value)}`,
-                  { scroll: false }
-                )
-              }
-            >
-              {data.medicines.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} · {item.strength}
-                  {!item.isActive ? " (inactive)" : ""}
-                </option>
-              ))}
-            </select>
+              onValueChange={(id) => {
+                if (!id) return;
+                router.replace(`/pharmacy/stock?medicine=${encodeURIComponent(id)}`, {
+                  scroll: false,
+                });
+              }}
+            />
             <p className="text-sm">
               {medicine.form} · Available quantity:{" "}
               <strong>{medicine.quantityOnHand}</strong>

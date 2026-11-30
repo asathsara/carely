@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import {
   receptionError,
   receptionHeaders,
@@ -46,9 +47,17 @@ export async function PATCH(
     const id = receptionPatientIdSchema.safeParse(await params);
     const body: unknown = await request.json().catch(() => null);
     const parsed = receptionistPatientUpdateSchema.safeParse(body);
-    if (!id.success || !parsed.success)
+    if (!id.success)
       return NextResponse.json(
-        { error: "Provide permitted patient fields only." },
+        { error: "Invalid patient ID." },
+        { status: 400, headers: receptionHeaders }
+      );
+    if (!parsed.success)
+      return NextResponse.json(
+        {
+          error: "Provide permitted patient fields with valid values.",
+          fieldErrors: z.flattenError(parsed.error).fieldErrors,
+        },
         { status: 400, headers: receptionHeaders }
       );
     const patient = await updatePatientByReceptionist(id.data.id, parsed.data, {

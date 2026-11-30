@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -12,7 +14,7 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Panel, StatCards } from "@/components/workspace/workspace-ui";
+import { StatCards } from "@/components/workspace/workspace-ui";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import { MedicineForm } from "./medicine-form";
 import { StockBadge } from "./stock-badge";
@@ -72,7 +74,7 @@ export function MedicineInventory() {
         </p>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <Panel title="Medicine inventory">
+        <Card className="p-4 sm:p-6">
           <div className="mb-5 flex flex-wrap items-end gap-4">
             <div className="min-w-0 flex-1">
               <Input
@@ -108,7 +110,7 @@ export function MedicineInventory() {
                 className="bg-carely-surface flex flex-wrap items-center justify-between gap-4 rounded-xl p-4"
               >
                 <div className="min-w-0">
-                  <h3 className="text-sm font-semibold">{medicine.name}</h3>
+                  <h2 className="text-sm font-semibold">{medicine.name}</h2>
                   <p className="text-muted-foreground text-sm">
                     {medicine.form} · {medicine.strength}
                   </p>
@@ -142,15 +144,35 @@ export function MedicineInventory() {
                 </div>
               </article>
             ))}
-            {data && !filtered.length && (
-              <p role="status" className="text-muted-foreground py-8 text-center text-sm">
-                {medicines.length
-                  ? "No medicines match your search."
-                  : "No medicines yet. Add a medicine to get started."}
-              </p>
+            {data && !loading && !error && !filtered.length && (
+              <EmptyState
+                compact
+                title={
+                  medicines.length
+                    ? "No medicines match your search"
+                    : "No medicines in the catalogue yet"
+                }
+                description={
+                  !medicines.length
+                    ? "Add a medicine to start tracking its stock."
+                    : undefined
+                }
+                action={
+                  medicines.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setQuery("")}
+                    >
+                      Clear search
+                    </Button>
+                  )
+                }
+              />
             )}
           </div>
-        </Panel>
+        </Card>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{selected ? "Edit medicine" : "Add medicine"}</DialogTitle>

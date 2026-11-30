@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingSkeleton, SkeletonRows } from "@/components/workspace/loading-skeleton";
 import { PageTitle } from "@/components/workspace/workspace-ui";
@@ -36,7 +37,14 @@ function PrescriptionsSkeleton() {
 async function PatientPrescriptions() {
   const { user } = await requireRole("patient");
   const items = await getPatientPrescriptions({ userId: user.id, role: user.role });
-  if (!items.length) return <p>No prescriptions have been issued yet.</p>;
+  if (!items.length) {
+    return (
+      <EmptyState
+        title="No prescriptions yet"
+        description="Your prescriptions will appear here once your doctor issues them."
+      />
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -76,7 +84,6 @@ export default function PatientPrescriptionsPage() {
   return (
     <>
       <PageTitle
-        eyebrow="My medication"
         title="Prescriptions"
         description="Review prescriptions issued for your visits."
       />

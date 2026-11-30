@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { PageTitle, Panel } from "@/components/workspace/workspace-ui";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
@@ -167,9 +168,26 @@ async function DoctorPatients({ searchParams }: DoctorPatientsProps) {
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <Panel title="Patients in your care" className="min-w-0">
           {list.patients.length === 0 && (
-            <p className="text-muted-foreground text-sm">
-              No patients match this search.
-            </p>
+            <EmptyState
+              compact
+              title={
+                page > 1
+                  ? "No patients on this page"
+                  : search
+                    ? "No patients match your search"
+                    : "No patients in your care yet"
+              }
+              action={
+                search && (
+                  <Link
+                    href="/doctor/patients"
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    Clear search
+                  </Link>
+                )
+              }
+            />
           )}
           <div className="space-y-2">
             {list.patients.map((patient) => (
@@ -221,7 +239,7 @@ async function DoctorPatients({ searchParams }: DoctorPatientsProps) {
                 Patient number {history.patient.patientNo}
               </p>
               {history.encounters.length === 0 && (
-                <p className="text-sm">No completed visits recorded.</p>
+                <EmptyState compact title="No completed visits recorded" />
               )}
               {history.encounters.map((visit) => (
                 <PatientVisit key={visit.id} visit={visit} />
@@ -244,7 +262,6 @@ export default function DoctorPatientsPage({ searchParams }: DoctorPatientsProps
   return (
     <>
       <PageTitle
-        eyebrow="Clinical workspace"
         title="Patients"
         description="Review completed visits for patients in your care."
       />

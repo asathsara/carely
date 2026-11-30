@@ -4,6 +4,8 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -79,12 +81,16 @@ export function AuditTrail() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [selected, setSelected] = useState<AuditEntry | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [settledRequest, setSettledRequest] = useState<string | null>(null);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const { user, action, from, to } = filters;
+  const filtered = Boolean(user || action || from || to);
+  const request = JSON.stringify([user, action, from, to, page, pageSize, refreshKey]);
+  const loading = request !== settledRequest;
+  const error = loading ? null : loadError;
   useEffect(() => {
     const controller = new AbortController();
     const search = new URLSearchParams({
@@ -97,8 +103,6 @@ export function AuditTrail() {
     if (to) search.set("to", to);
 
     async function loadAuditLog() {
-      setLoading(true);
-      setError(null);
       try {
         const response = await fetch(`/api/admin/audit?${search}`, {
           cache: "no-store",
@@ -109,6 +113,7 @@ export function AuditTrail() {
         if (controller.signal.aborted) return;
         setEntries(body.entries);
         setPagination(body.pagination);
+        setLoadError(null);
         setHasLoaded(true);
         setSelected((current) =>
           current ? (body.entries.find((entry) => entry.id === current.id) ?? null) : null
@@ -117,17 +122,17 @@ export function AuditTrail() {
         if (controller.signal.aborted) return;
         setEntries([]);
         setHasLoaded(false);
-        setError(
+        setLoadError(
           loadError instanceof Error ? loadError.message : "Unable to load audit events."
         );
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) setSettledRequest(request);
       }
     }
 
     void loadAuditLog();
     return () => controller.abort();
-  }, [action, from, page, pageSize, refreshKey, to, user]);
+  }, [action, from, page, pageSize, request, to, user]);
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -209,26 +214,18 @@ export function AuditTrail() {
               }
               controlSize="compact"
             />
-            <Input
+            <DatePicker
               id="audit-from"
               label="From date"
-              showLabel
-              type="date"
               value={draftFilters.from}
-              onChange={(event) =>
-                setDraftFilters((current) => ({ ...current, from: event.target.value }))
-              }
+              onChange={(from) => setDraftFilters((current) => ({ ...current, from }))}
               controlSize="compact"
             />
-            <Input
+            <DatePicker
               id="audit-to"
               label="To date"
-              showLabel
-              type="date"
               value={draftFilters.to}
-              onChange={(event) =>
-                setDraftFilters((current) => ({ ...current, to: event.target.value }))
-              }
+              onChange={(to) => setDraftFilters((current) => ({ ...current, to }))}
               controlSize="compact"
             />
           </div>
@@ -318,7 +315,7 @@ export function AuditTrail() {
               </Button>
             </div>
           )}
-          {loading && !hasLoaded && (
+          {loading && entries.length === 0 && (
             <LoadingRows
               label="Loading audit events…"
               rowClassName="bg-carely-surface border-0"
@@ -361,16 +358,34 @@ export function AuditTrail() {
                 </div>
               </article>
             ))}
-          {!error && !loading && entries.length === 0 && (
-            <div role="status" className="py-8 text-center">
-              <p className="font-semibold">No matching events</p>
-              <p className="text-muted-foreground mt-1 text-sm">
-                Change the user, action or date-range filters.
-              </p>
-              <Button className="mt-4" variant="outline" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            </div>
+          {hasLoaded && !error && !loading && entries.length === 0 && (
+            <EmptyState
+              compact
+              title={
+                pagination.total > 0
+                  ? "No audit events on this page"
+                  : filtered
+                    ? "No matching audit events"
+                    : "No audit events recorded yet"
+              }
+              description={
+                filtered && !pagination.total
+                  ? "Change the user, action, or date range to see more results."
+                  : undefined
+              }
+              action={
+                filtered && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={clearFilters}
+                  >
+                    Clear filters
+                  </Button>
+                )
+              }
+            />
           )}
         </div>
 

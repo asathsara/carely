@@ -31,7 +31,6 @@ export default async function AppointmentConfirmedPage({
   return (
     <>
       <PageTitle
-        eyebrow="Appointments"
         title={
           appointment.status === "booked"
             ? "Appointment confirmed"

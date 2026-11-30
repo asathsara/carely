@@ -9,7 +9,6 @@ export default function QueueManagementPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Front desk"
         title="Hospital Queue Management"
         description="View bookings and check-ins by doctor and date."
       />

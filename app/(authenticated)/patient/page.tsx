@@ -8,6 +8,7 @@ import { requireRole } from "@/lib/auth-guard";
 import { getPatientAppointments } from "@/lib/services/patient-booking";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { FactCard, StatusBadge } from "@/components/patient/patient-shared";
 import { DataList, PageTitle, Panel } from "@/components/workspace/workspace-ui";
 import { appContent } from "@/lib/config/content";
@@ -30,8 +31,7 @@ async function PatientDashboard() {
   return (
     <>
       <PageTitle
-        eyebrow="Overview"
-        title={`Welcome, ${session.user.name.split(" ")[0]}`}
+        title="Dashboard"
         description="Manage your appointments, queue status, and prescriptions from one place."
         action={
           <Image
@@ -79,18 +79,16 @@ async function PatientDashboard() {
               </div>
             </>
           ) : (
-            <>
-              <h2 className="text-xl font-bold">No upcoming appointments</h2>
-              <p className="text-muted-foreground mt-2 text-sm">
-                Find a doctor and book an available clinic date.
-              </p>
-              <Link
-                className={cn(buttonVariants({ size: "sm" }), "mt-4")}
-                href="/patient/book"
-              >
-                Find a doctor
-              </Link>
-            </>
+            <EmptyState
+              compact
+              title="No upcoming appointments"
+              description="Find a doctor and choose an available clinic date."
+              action={
+                <Link className={buttonVariants({ size: "sm" })} href="/patient/book">
+                  Book an appointment
+                </Link>
+              }
+            />
           )}
         </Card>
 
@@ -120,7 +118,6 @@ async function PatientDashboard() {
           {
             label: "Upcoming appointments",
             val: String(upcoming.length),
-            status: next ? formatPatientDate(next.date) : "Book a visit",
           },
           {
             label: "Awaiting pharmacy dispensing",
@@ -132,13 +129,13 @@ async function PatientDashboard() {
             val: session.user.emailVerified ? "Verified" : "Unverified",
             status: "Patient account",
           },
-        ].map((item, index) => (
+        ].map((item) => (
           <Card key={item.label} className="min-h-28 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
                 {item.label}
               </p>
-              <StatusBadge tone={index ? "green" : "blue"}>{item.status}</StatusBadge>
+              {item.status && <StatusBadge tone="green">{item.status}</StatusBadge>}
             </div>
             <p className="mt-2 text-2xl font-bold">{item.val}</p>
           </Card>
@@ -194,27 +191,30 @@ async function PatientDashboard() {
               </p>
               <DataList
                 variant="action"
+                empty="No medicines listed on this prescription"
                 items={latest.items.slice(0, 2).map((item) => ({
                   title: [item.name, item.strength].filter(Boolean).join(" "),
                   subtitle: `${item.dosage} · ${item.frequency}`,
                   meta: "RX",
                 }))}
               />
+              <Link
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm", fullWidth: true }),
+                  "mt-5"
+                )}
+                href="/patient/prescriptions"
+              >
+                View full prescription
+              </Link>
             </>
           ) : (
-            <p className="text-muted-foreground text-sm">
-              No prescriptions have been issued yet.
-            </p>
+            <EmptyState
+              compact
+              title="No prescriptions yet"
+              description="Your prescriptions will appear here once your doctor issues them."
+            />
           )}
-          <Link
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm", fullWidth: true }),
-              "mt-5"
-            )}
-            href="/patient/prescriptions"
-          >
-            View full prescription
-          </Link>
         </Panel>
       </div>
     </>

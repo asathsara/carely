@@ -18,3 +18,11 @@ export function colomboNow() {
     time: `${parts.hour}:${parts.minute}:${parts.second}`,
   };
 }
+
+export function isClinicDateOpen(
+  date: string,
+  endTime: string | null | undefined,
+  now: ReturnType<typeof colomboNow>
+) {
+  return date > now.date || (date === now.date && (!endTime || now.time < endTime));
+}

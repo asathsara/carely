@@ -9,7 +9,6 @@ export default function AdminAuditPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Administration"
         title="Audit Trail"
         description="Immutable, read-only history of security and operational actions."
       />

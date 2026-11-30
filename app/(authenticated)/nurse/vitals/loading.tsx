@@ -6,7 +6,6 @@ export default function Loading() {
   return (
     <>
       <PageTitle
-        eyebrow="Care workspace"
         title="Nurse Intake"
         description="Record vitals and preliminary notes, then hand the visit to the doctor."
       />

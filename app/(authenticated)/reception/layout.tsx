@@ -10,7 +10,7 @@ export default async function ReceptionLayout({ children }: { children: ReactNod
   const { user } = await requireAuth();
   if (user.role !== "receptionist") redirect(getDefaultRouteForRole(user.role));
   return (
-    <AppShell role="reception" user={{ name: user.name, detail: "Receptionist" }}>
+    <AppShell role="reception" user={{ name: user.name }}>
       {children}
     </AppShell>
   );

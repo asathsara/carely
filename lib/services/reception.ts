@@ -1,16 +1,19 @@
-import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
-import { colomboNow } from "@/lib/clinic-time";
+import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { colomboNow, isClinicDateOpen } from "@/lib/clinic-time";
 import { db } from "@/lib/db";
 import { appointment } from "@/lib/db/schema/appointment";
 import { user } from "@/lib/db/schema/auth";
 import { doctor } from "@/lib/db/schema/doctor";
+import { doctorAvailability } from "@/lib/db/schema/doctor-availability";
 import { patient } from "@/lib/db/schema/patient";
 import { queueEntry } from "@/lib/db/schema/queue-entry";
 import type {
   CreateWalkInPatientInput,
+  ReceptionAppointment,
   ReceptionAppointmentDoctor,
   ReceptionAppointmentSearch,
   ReceptionAppointmentSearchResponse,
+  ReceptionPatientAppointmentsResponse,
   ReceptionPatientSummary,
 } from "@/lib/schemas/reception";
 
@@ -29,6 +32,86 @@ export class ReceptionServiceError extends Error {
 
 const APPOINTMENTS_PAGE_SIZE = 25;
 
+function receptionAppointmentRows() {
+  return db
+    .select({
+      id: appointment.id,
+      patientName: patient.fullName,
+      patientNo: patient.patientNo,
+      doctorName: user.name,
+      date: appointment.appointmentDate,
+      appointmentNo: appointment.appointmentNo,
+      status: appointment.status,
+      queueStatus: queueEntry.status,
+      endTime: doctorAvailability.endTime,
+    })
+    .from(appointment)
+    .innerJoin(patient, eq(appointment.patientId, patient.id))
+    .innerJoin(doctor, eq(appointment.doctorId, doctor.id))
+    .innerJoin(user, eq(doctor.userId, user.id))
+    .leftJoin(queueEntry, eq(queueEntry.appointmentId, appointment.id))
+    .leftJoin(
+      doctorAvailability,
+      and(
+        eq(doctorAvailability.doctorId, appointment.doctorId),
+        eq(
+          doctorAvailability.dayOfWeek,
+          sql`extract(dow from ${appointment.appointmentDate})::smallint`
+        )
+      )
+    );
+}
+
+function toReceptionAppointments(
+  rows: (Omit<ReceptionAppointment, "isUpcoming" | "canCancel"> & {
+    endTime: string | null;
+  })[],
+  now: ReturnType<typeof colomboNow>
+): ReceptionAppointment[] {
+  return rows.map(({ endTime, ...row }) => {
+    const isUpcoming =
+      row.status === "booked" && isClinicDateOpen(row.date, endTime, now);
+    return { ...row, isUpcoming, canCancel: isUpcoming && row.queueStatus === null };
+  });
+}
+
+export async function listPatientAppointmentsByNumber(
+  patientNo: string,
+  actor: Actor
+): Promise<ReceptionPatientAppointmentsResponse> {
+  if (actor.role !== "receptionist" && actor.role !== "admin") {
+    throw new ReceptionServiceError(
+      "You cannot look up patient appointments.",
+      403,
+      "FORBIDDEN"
+    );
+  }
+  await assertActiveActor(actor);
+
+  const [record] = await db
+    .select({ id: patient.id, patientNo: patient.patientNo, fullName: patient.fullName })
+    .from(patient)
+    .where(eq(patient.patientNo, patientNo))
+    .limit(1);
+  if (!record) {
+    throw new ReceptionServiceError("Patient not found.", 404, "PATIENT_NOT_FOUND");
+  }
+
+  const rows = await receptionAppointmentRows()
+    .where(eq(appointment.patientId, record.id))
+    .orderBy(
+      desc(appointment.appointmentDate),
+      asc(user.name),
+      asc(appointment.appointmentNo),
+      asc(appointment.id)
+    );
+
+  return {
+    patient: { patientNo: record.patientNo, fullName: record.fullName },
+    appointments: toReceptionAppointments(rows, colomboNow()),
+  };
+}
+
 export async function listReceptionAppointments(
   { q, page, doctorId }: ReceptionAppointmentSearch,
   actor: Actor
@@ -42,6 +125,8 @@ export async function listReceptionAppointments(
   }
   await assertActiveActor(actor);
 
+  const now = colomboNow();
+  const { date } = now;
   const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   const matches = q
     ? or(
@@ -53,25 +138,10 @@ export async function listReceptionAppointments(
       )
     : undefined;
 
-  const rows = await db
-    .select({
-      id: appointment.id,
-      patientName: patient.fullName,
-      patientNo: patient.patientNo,
-      doctorName: user.name,
-      date: appointment.appointmentDate,
-      appointmentNo: appointment.appointmentNo,
-      status: appointment.status,
-      queueStatus: queueEntry.status,
-    })
-    .from(appointment)
-    .innerJoin(patient, eq(appointment.patientId, patient.id))
-    .innerJoin(doctor, eq(appointment.doctorId, doctor.id))
-    .innerJoin(user, eq(doctor.userId, user.id))
-    .leftJoin(queueEntry, eq(queueEntry.appointmentId, appointment.id))
+  const rows = await receptionAppointmentRows()
     .where(
       and(
-        eq(appointment.appointmentDate, colomboNow().date),
+        eq(appointment.appointmentDate, date),
         doctorId ? eq(appointment.doctorId, doctorId) : undefined,
         matches
       )
@@ -81,7 +151,8 @@ export async function listReceptionAppointments(
     .offset((page - 1) * APPOINTMENTS_PAGE_SIZE);
 
   return {
-    appointments: rows.slice(0, APPOINTMENTS_PAGE_SIZE),
+    date,
+    appointments: toReceptionAppointments(rows.slice(0, APPOINTMENTS_PAGE_SIZE), now),
     hasMore: rows.length > APPOINTMENTS_PAGE_SIZE,
   };
 }

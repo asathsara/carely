@@ -1,7 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SelectField } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { LoadingFields, LoadingRows } from "@/components/workspace/loading-skeleton";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
 import type { DoctorConsultationQueueResponse } from "@/lib/schemas/consultation";
@@ -98,32 +102,38 @@ export function ClinicalRecordWorkspace() {
       <section className="rounded-xl border p-5">
         {queueLoading ? (
           <LoadingFields label="Loading active consultations…" count={1} />
+        ) : data && !queueError && !active.length ? (
+          <EmptyState
+            compact
+            title="No active consultations"
+            description="Open a consultation from your queue before recording notes."
+            action={
+              <Link
+                href="/doctor"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Open consultation queue
+              </Link>
+            }
+          />
         ) : (
           <>
-            <label className="mb-2 block text-sm font-medium" htmlFor="encounter">
-              Active consultation
-            </label>
-            <select
+            <SelectField
               id="encounter"
-              className="w-full rounded-md border p-3"
-              value={selectedEncounterId}
+              label="Active consultation"
+              placeholder="Select an active consultation"
+              items={active.map((entry) => ({
+                value: entry.encounterId,
+                label: `#${entry.appointmentNo} · ${entry.patient.fullName}`,
+              }))}
+              value={selectedEncounterId || null}
               disabled={pending}
-              onChange={(event) => {
-                const nextId = event.target.value;
-                if (nextId === selectedEncounterId) return;
+              onValueChange={(nextId) => {
+                if (!nextId || nextId === selectedEncounterId) return;
                 setEncounterId(nextId);
                 setNotesResult(null);
               }}
-            >
-              <option value="" disabled>
-                Select an active consultation
-              </option>
-              {active.map((entry) => (
-                <option key={entry.encounterId} value={entry.encounterId}>
-                  #{entry.appointmentNo} · {entry.patient.fullName}
-                </option>
-              ))}
-            </select>
+            />
             {queueError && (
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <p role="alert" className="text-destructive text-sm">
@@ -134,25 +144,17 @@ export function ClinicalRecordWorkspace() {
                 </Button>
               </div>
             )}
-            {!queueError && !active.length && (
-              <p className="text-muted-foreground mt-3 text-sm">
-                Open a consultation from your queue before recording notes.
-              </p>
-            )}
           </>
         )}
       </section>
       <form onSubmit={save} className="rounded-xl border p-5">
-        <label className="mb-2 block text-sm font-medium" htmlFor="note-content">
-          Clinical note
-        </label>
-        <textarea
+        <Textarea
           id="note-content"
+          label="Clinical note"
           required
           maxLength={5000}
           value={content}
           onChange={(event) => setContent(event.target.value)}
-          className="w-full rounded-md border p-3"
           rows={7}
         />
         <div className="mt-4 flex items-center gap-3">
@@ -205,9 +207,7 @@ export function ClinicalRecordWorkspace() {
             ))}
           </div>
         ) : selectedNotes ? (
-          <p className="text-muted-foreground text-sm">
-            No notes recorded for this consultation.
-          </p>
+          <EmptyState compact title="No notes recorded for this consultation" />
         ) : null}
       </section>
       {active.some((entry) => entry.encounterId === selectedEncounterId) && (
