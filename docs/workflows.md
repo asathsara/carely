@@ -58,7 +58,7 @@ Intake requires at least one measurement and both text fields. The [intake schem
 - Doctors can search the catalogue or type a medicine name. They enter the dose, schedule, duration, and quantity to dispense, and can add instructions. See the [prescription schema](../lib/schemas/prescription.ts).
 - Patients can open a completed visit from **Appointments → Past** to read the doctor’s visit notes and see medicines for that visit. **Prescriptions** groups medicines by visit.
 - `/pharmacy` and `/pharmacy/stock` use the [medicine and batch API](../app/api/pharmacy/medicines/) for live catalogue management and stock receipt.
-- `/pharmacy/prescriptions` reads a prescription by ID with `GET /api/prescriptions/:id` and submits dispensing with `POST /api/pharmacy/prescriptions/:id/dispense`.
+- `/pharmacy/prescriptions` searches by patient name or patient number. Staff select the prescription using the patient number, doctor, and issue date.
 - Dispensing consumes eligible, unexpired stock from the earliest-expiring batches first. It records the dispense and updates stock, prescription status, and audit together. Insufficient stock rolls back the transaction. Outside-catalogue items consume no stock. A prescription with no catalogue items has nothing to dispense.
 
 ## Administration

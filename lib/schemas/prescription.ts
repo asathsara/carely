@@ -72,11 +72,30 @@ export type PatientPrescriptionView = PrescriptionView & {
   hasVisitSummary: boolean;
 };
 
+export const pharmacyPrescriptionSearchSchema = z.object({
+  q: z.string().trim().min(1).max(120),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+});
+
+export type PharmacyPrescriptionMatch = {
+  id: string;
+  patientName: string;
+  patientNo: string;
+  doctorName: string;
+  createdAt: string;
+  status: string;
+};
+export type PharmacyPrescriptionSearchResponse = {
+  prescriptions: PharmacyPrescriptionMatch[];
+  hasMore: boolean;
+};
+
 export type DispensingEligibility =
   | { status: "ready" | "dispensed" | "empty" }
   | { status: "insufficient_stock"; shortMedicines: string[] };
-export type PharmacistPrescriptionView = PrescriptionView & {
-  dispensing: DispensingEligibility;
-};
+export type PharmacistPrescriptionView = PrescriptionView &
+  PharmacyPrescriptionMatch & {
+    dispensing: DispensingEligibility;
+  };
 export type PrescriptionResponse = { prescription: PharmacistPrescriptionView };
 export type PatientPrescriptionsResponse = { prescriptions: PatientPrescriptionView[] };

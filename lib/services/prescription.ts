@@ -6,8 +6,10 @@ import {
   eq,
   exists,
   gte,
+  ilike,
   inArray,
   isNotNull,
+  or,
   sql,
   sum,
 } from "drizzle-orm";
@@ -25,6 +27,7 @@ import { stockBatch } from "@/lib/db/schema/stock-batch";
 import { prescriptionActions } from "@/lib/audit/actions/prescription";
 import {
   createPrescriptionSchema,
+  pharmacyPrescriptionSearchSchema,
   prescriptionEncounterParamsSchema,
   prescriptionParamsSchema,
   type CreatedPrescription,
@@ -32,6 +35,7 @@ import {
   type DispensingEligibility,
   type PharmacistPrescriptionView,
   type PatientPrescriptionView,
+  type PharmacyPrescriptionSearchResponse,
   type PrescriptionCatalogueResponse,
   type PrescriptionItemView,
   type PrescriptionView,
@@ -252,20 +256,75 @@ export async function getPrescription(input: {
   if (!(await canViewPrescription(input.actor, input.prescriptionId))) {
     throw new ServiceError("Prescription not found.", 404, "NOT_FOUND");
   }
-  const [header] = await db
+  const [header] = await pharmacyPrescriptionRows()
+    .where(eq(prescription.id, input.prescriptionId))
+    .limit(1);
+  if (!header) throw new ServiceError("Prescription not found.", 404, "NOT_FOUND");
+  const { patientName, patientNo, doctorName, ...record } = header;
+  const view = toPrescriptionView(record, await getItems(record.id));
+  return {
+    ...view,
+    patientName,
+    patientNo,
+    doctorName,
+    dispensing: await getDispensingEligibility(view),
+  };
+}
+
+function pharmacyPrescriptionRows() {
+  return db
     .select({
       id: prescription.id,
       encounterId: prescription.encounterId,
       doctorId: prescription.doctorId,
+      doctorName: user.name,
+      patientName: patient.fullName,
+      patientNo: patient.patientNo,
       status: prescription.status,
       createdAt: prescription.createdAt,
     })
     .from(prescription)
-    .where(eq(prescription.id, input.prescriptionId))
-    .limit(1);
-  if (!header) throw new ServiceError("Prescription not found.", 404, "NOT_FOUND");
-  const view = toPrescriptionView(header, await getItems(header.id));
-  return { ...view, dispensing: await getDispensingEligibility(view) };
+    .innerJoin(encounter, eq(prescription.encounterId, encounter.id))
+    .innerJoin(patient, eq(encounter.patientId, patient.id))
+    .innerJoin(doctor, eq(prescription.doctorId, doctor.id))
+    .innerJoin(user, eq(doctor.userId, user.id));
+}
+
+const pharmacyPageSize = 25;
+
+export async function searchPharmacyPrescriptions(
+  query: unknown,
+  actor: Actor
+): Promise<PharmacyPrescriptionSearchResponse> {
+  if (actor.role !== "pharmacist") {
+    throw new ServiceError(
+      "Only pharmacists can search prescriptions.",
+      403,
+      "FORBIDDEN"
+    );
+  }
+  await assertActiveActor(actor);
+  const { q, page } = pharmacyPrescriptionSearchSchema.parse(query);
+  const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+  const rows = await pharmacyPrescriptionRows()
+    .where(or(eq(patient.patientNo, q.toUpperCase()), ilike(patient.fullName, pattern)))
+    .orderBy(desc(prescription.createdAt), desc(prescription.id))
+    .limit(pharmacyPageSize + 1)
+    .offset((page - 1) * pharmacyPageSize);
+
+  return {
+    prescriptions: rows
+      .slice(0, pharmacyPageSize)
+      .map(({ id, patientName, patientNo, doctorName, createdAt, status }) => ({
+        id,
+        patientName,
+        patientNo,
+        doctorName,
+        createdAt: createdAt.toISOString(),
+        status,
+      })),
+    hasMore: rows.length > pharmacyPageSize,
+  };
 }
 
 async function findPatientPrescriptionOwner(actor: Actor) {

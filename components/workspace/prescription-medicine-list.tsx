@@ -1,6 +1,12 @@
 import type { PrescriptionItemView } from "@/lib/schemas/prescription";
 
-export function PrescriptionMedicineList({ items }: { items: PrescriptionItemView[] }) {
+export function PrescriptionMedicineList({
+  items,
+  showQuantity = false,
+}: {
+  items: PrescriptionItemView[];
+  showQuantity?: boolean;
+}) {
   return (
     <ul className="space-y-3">
       {items.map((item) => (
@@ -31,6 +37,9 @@ export function PrescriptionMedicineList({ items }: { items: PrescriptionItemVie
             <p className="text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">
               <strong>Instructions</strong> {item.instructions}
             </p>
+          )}
+          {showQuantity && item.medicineId !== null && (
+            <p className="text-sm">Quantity to dispense {item.quantity}</p>
           )}
           {item.medicineId === null && (
             <p className="text-muted-foreground text-sm">

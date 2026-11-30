@@ -2,9 +2,11 @@ import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ select: vi.fn() }));
+const mocks = vi.hoisted(() => ({ select: vi.fn(), getSession: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: { select: mocks.select } }));
+vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
 
+import { GET } from "@/app/api/pharmacy/prescriptions/route";
 import { getPatientAppointments } from "@/lib/services/patient-booking";
 import { getPatientVisitSummary } from "@/lib/services/patient-visit";
 
@@ -24,6 +26,7 @@ function mockRows(...rows: unknown[][]) {
         return query;
       },
       limit: () => query,
+      offset: () => query,
       orderBy: () => query,
     });
     return query;
@@ -127,5 +130,65 @@ describe("Patient visit history", () => {
       sql: '"clinical_note"."encounter_id" = $1',
       params: [encounterId],
     });
+  });
+});
+
+describe("Pharmacy prescription search", () => {
+  function request(query: string) {
+    return new Request(
+      `http://localhost/api/pharmacy/prescriptions?${new URLSearchParams({ q: query })}`
+    );
+  }
+
+  it("requires a pharmacist session", async () => {
+    mocks.getSession.mockResolvedValue({
+      user: { id: patient.userId, role: patient.role },
+    });
+
+    const response = await GET(request("PAT-000123"));
+
+    expect(response.status).toBe(403);
+    expect(mocks.select).not.toHaveBeenCalled();
+  });
+
+  it("returns separate prescriptions for people with the same name and supports patient numbers", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "staff-id", role: "pharmacist" } });
+    const first = {
+      id: "first-prescription",
+      patientName: "Patient Test",
+      patientNo: "PAT-000123",
+      doctorName: "Doctor One",
+      createdAt: new Date("2026-11-30T04:00Z"),
+      status: "issued",
+    };
+    const second = { ...first, id: "second-prescription", patientNo: "PAT-000199" };
+    const where = mockRows(
+      [{ role: "pharmacist", banned: false }],
+      [first, second],
+      [{ role: "pharmacist", banned: false }],
+      [first]
+    );
+
+    const byName = await GET(request("patient test"));
+    expect(byName.status).toBe(200);
+    expect(byName.headers.get("Cache-Control")).toBe("no-store");
+    expect(await byName.json()).toEqual({
+      prescriptions: [first, second].map(({ createdAt, ...match }) => ({
+        ...match,
+        createdAt: createdAt.toISOString(),
+      })),
+      hasMore: false,
+    });
+    expect(dialect.sqlToQuery(where.mock.calls[1][0])).toMatchObject({
+      sql: '("patient"."patient_no" = $1 or "patient"."full_name" ilike $2)',
+      params: ["PATIENT TEST", "%patient test%"],
+    });
+
+    const byNumber = await GET(request(" pat-000123 "));
+    expect(byNumber.status).toBe(200);
+    expect(await byNumber.json()).toMatchObject({
+      prescriptions: [{ patientNo: first.patientNo }],
+    });
+    expect(dialect.sqlToQuery(where.mock.calls[3][0]).params[0]).toBe(first.patientNo);
   });
 });
