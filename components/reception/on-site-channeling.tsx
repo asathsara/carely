@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CancelAppointmentDialog } from "@/components/reception/cancel-appointment-dialog";
+import {
+  PatientAppointmentLookup,
+  PatientAppointments,
+} from "@/components/reception/patient-appointments";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -204,28 +209,10 @@ export function OnSiteChanneling() {
     }
   }
 
-  async function cancelReceipt() {
-    if (!receipt) return;
-    setPending(true);
-    setBookingError("");
-    try {
-      const response = await fetch(
-        `/api/appointments/${encodeURIComponent(receipt.id)}/cancel`,
-        {
-          method: "POST",
-        }
-      );
-      const data: { success?: boolean; error?: string } = await response.json();
-      if (!response.ok || !data.success)
-        throw new Error(data.error ?? "Unable to cancel appointment.");
-      setReceipt((current) => (current ? { ...current, status: "cancelled" } : null));
-    } catch (cause) {
-      setBookingError(
-        cause instanceof Error ? cause.message : "Unable to cancel appointment."
-      );
-    } finally {
-      setPending(false);
-    }
+  function markReceiptCancelled(id: string) {
+    setReceipt((current) =>
+      current?.id === id ? { ...current, status: "cancelled" } : current
+    );
   }
 
   const receiptDoctor = doctors?.find((doctor) => doctor.id === receipt?.doctorId);
@@ -234,22 +221,22 @@ export function OnSiteChanneling() {
   const selectedPatientError =
     patientError?.id === patientId ? patientError?.message : undefined;
 
-  if (!patientId && !selectedPatient) {
-    return (
-      <Panel title="Select a patient">
-        <p className="text-muted-foreground text-sm">
-          Start from walk-in registration or search for an existing patient before
-          channeling.
-        </p>
-        <Button className="mt-4" onClick={() => router.push("/reception/register")}>
-          Go to walk-in registration
-        </Button>
-      </Panel>
-    );
-  }
-
   return (
     <div className="space-y-5">
+      {(!patientId || selectedPatientError) && (
+        <>
+          <Panel title="Select a patient">
+            <p className="text-muted-foreground text-sm">
+              Start from walk-in registration or search for an existing patient before
+              channeling.
+            </p>
+            <Button className="mt-4" onClick={() => router.push("/reception/register")}>
+              Go to walk-in registration
+            </Button>
+          </Panel>
+          <PatientAppointmentLookup />
+        </>
+      )}
       {selectedPatientError && (
         <p role="alert" className="text-destructive text-sm">
           {selectedPatientError}
@@ -331,7 +318,7 @@ export function OnSiteChanneling() {
           </Dialog>
         </Card>
       )}
-      {receipt && selectedPatient && (
+      {receipt && selectedPatient && receipt.patientId === selectedPatient.id && (
         <Panel
           title={
             receipt.status === "cancelled" ? "Appointment cancelled" : "Booking saved"
@@ -352,21 +339,31 @@ export function OnSiteChanneling() {
               ? "This appointment is cancelled and its token will not be reused."
               : "The appointment is saved. Check-in is handled separately at arrival."}
           </p>
-          {bookingError && (
-            <p role="alert" className="text-destructive mt-3 text-sm">
-              {bookingError}
-            </p>
-          )}
           {receipt.status === "booked" && (
-            <Button
-              variant="outline"
-              className="mt-4"
-              disabled={pending}
-              onClick={() => void cancelReceipt()}
-            >
-              {pending ? "Cancelling..." : "Cancel appointment"}
-            </Button>
+            <div className="mt-4">
+              <CancelAppointmentDialog
+                key={receipt.id}
+                booking={{
+                  id: receipt.id,
+                  patientName: selectedPatient.fullName,
+                  doctorName: receiptDoctor?.name ?? "the doctor",
+                  date: receipt.appointmentDate,
+                  appointmentNo: receipt.appointmentNo,
+                }}
+                onCancelled={() => markReceiptCancelled(receipt.id)}
+              />
+            </div>
           )}
+        </Panel>
+      )}
+      {selectedPatient && (
+        <Panel title="Patient appointments">
+          <PatientAppointments
+            key={selectedPatient.patientNo}
+            patientNo={selectedPatient.patientNo}
+            refreshKey={receipt ? `${receipt.id}:${receipt.status}` : undefined}
+            onCancelled={markReceiptCancelled}
+          />
         </Panel>
       )}
       {selectedPatient && (

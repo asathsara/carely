@@ -261,14 +261,14 @@ export function AppointmentCheckIn() {
         </Panel>
         <Panel title="Booking details" className="min-w-0 lg:col-span-2">
           {selected ? (
-            <BookingDetails key={selected.id} booking={selected} onCheckedIn={refresh} />
+            <BookingDetails key={selected.id} booking={selected} onUpdated={refresh} />
           ) : searchLoading ? (
             <div aria-hidden="true">
               <SkeletonRows count={1} />
             </div>
           ) : !error ? (
             <p className="text-muted-foreground text-sm">
-              Select a booking to review check-in details.
+              Select a booking to check in the patient or cancel the appointment.
             </p>
           ) : null}
         </Panel>
