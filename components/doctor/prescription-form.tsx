@@ -8,6 +8,14 @@ import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  calculateDispenseQuantity,
+  fixedPrescriptionSchedules,
+  formatPrescriptionDose,
+  getCountedDoseUnit,
+  maxDispenseQuantity,
+  maxPrescriptionDays,
+} from "@/lib/prescription-quantity";
+import {
   createPrescriptionSchema,
   type PrescriptionCatalogueResponse,
 } from "@/lib/schemas/prescription";
@@ -16,19 +24,20 @@ type DraftItem = {
   id: number;
   source: "catalogue" | "outside";
   frequency: string | null;
+  medicine?: MedicineOption | null;
+  dosage?: string;
+  durationDays?: string;
+  quantity?: string;
   showInstructions?: boolean;
 };
 
 const frequencies = [
-  { value: "Once a day", label: "Once a day" },
-  { value: "Twice a day", label: "Twice a day" },
-  { value: "3 times a day", label: "3 times a day" },
-  { value: "4 times a day", label: "4 times a day" },
+  ...fixedPrescriptionSchedules.map(({ value }) => ({ value, label: value })),
   { value: "As needed", label: "As needed" },
   { value: "custom", label: "Custom schedule" },
 ];
 
-type MedicineOption = { value: string; label: string };
+type MedicineOption = { value: string; label: string; form: string };
 
 function sameMedicine(option: MedicineOption, selected: MedicineOption) {
   return option.value === selected.value;
@@ -39,17 +48,23 @@ function MedicinePicker({
   options,
   placeholder,
   disabled,
+  value,
+  onValueChange,
 }: {
   id: string;
   options: MedicineOption[];
   placeholder: string;
   disabled: boolean;
+  value: MedicineOption | null;
+  onValueChange: (option: MedicineOption | null) => void;
 }) {
   return (
     <Combobox.Root
       items={options}
       name={id}
       disabled={disabled}
+      value={value}
+      onValueChange={onValueChange}
       required
       itemToStringLabel={(option) => option.label}
       itemToStringValue={(option) => option.value}
@@ -117,6 +132,7 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
   const catalogueOptions =
     catalogue?.medicines.map((medicine) => ({
       value: medicine.id,
+      form: medicine.form,
       label: `${medicine.name} · ${medicine.strength} · ${medicine.form}`,
     })) ?? [];
   let cataloguePlaceholder = "Search by name or strength";
@@ -152,13 +168,13 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
     setIssued(false);
     const fields = new FormData(event.currentTarget);
     const payload = {
-      items: items.map(({ id, source, frequency }) => {
+      items: items.map(({ id, source, frequency, medicine }) => {
         const field = (name: string) => String(fields.get(`item-${id}-${name}`) ?? "");
         return {
           ...(source === "catalogue"
-            ? { medicineId: field("medicineId") }
+            ? { medicineId: medicine?.value ?? "" }
             : { medicineName: field("medicineName") }),
-          dosage: field("dosage"),
+          dosage: formatPrescriptionDose(field("dosage"), medicine?.form),
           frequency:
             frequency === "custom" ? field("customFrequency") : (frequency ?? ""),
           durationDays: Number(field("durationDays")),
@@ -223,9 +239,26 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
         </p>
       )}
       <fieldset disabled={pending} className="space-y-4">
-        {items.map(({ id, source, frequency, showInstructions }, index) => {
+        {items.map((item, index) => {
+          const {
+            id,
+            source,
+            frequency,
+            medicine,
+            dosage,
+            durationDays,
+            quantity,
+            showInstructions,
+          } = item;
           const prefix = `item-${id}`;
           const asNeeded = frequency === "As needed";
+          const doseUnit = getCountedDoseUnit(medicine?.form);
+          const calculatedQuantity = calculateDispenseQuantity({
+            form: medicine?.form,
+            dosage: dosage ?? "",
+            frequency,
+            durationDays: Number(durationDays),
+          });
           return (
             <section
               key={id}
@@ -237,6 +270,10 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
                   id={`${prefix}-medicineId`}
                   placeholder={cataloguePlaceholder}
                   options={catalogueOptions}
+                  value={medicine ?? null}
+                  onValueChange={(selected) =>
+                    updateItem(id, { medicine: selected, quantity: undefined })
+                  }
                   disabled={pending || catalogueLoading}
                 />
               ) : (
@@ -256,6 +293,8 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
                 onClick={() =>
                   updateItem(id, {
                     source: source === "catalogue" ? "outside" : "catalogue",
+                    medicine: null,
+                    quantity: undefined,
                   })
                 }
               >
@@ -267,7 +306,12 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
                 <Input
                   id={`${prefix}-dosage`}
                   name={`${prefix}-dosage`}
-                  label="Dose each time"
+                  label={doseUnit ? `Dose each time (${doseUnit}s)` : "Dose each time"}
+                  placeholder={doseUnit ? "e.g. 1" : "e.g. 1 tablet"}
+                  value={dosage ?? ""}
+                  onChange={(event) =>
+                    updateItem(id, { dosage: event.target.value, quantity: undefined })
+                  }
                   showLabel
                   required
                   maxLength={200}
@@ -278,7 +322,9 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
                   placeholder="Choose a schedule"
                   items={frequencies}
                   value={frequency}
-                  onValueChange={(value) => updateItem(id, { frequency: value })}
+                  onValueChange={(value) =>
+                    updateItem(id, { frequency: value, quantity: undefined })
+                  }
                   disabled={pending}
                   required
                 />
@@ -290,7 +336,14 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
                   type="number"
                   required
                   min={1}
-                  max={365}
+                  max={maxPrescriptionDays}
+                  value={durationDays ?? ""}
+                  onChange={(event) =>
+                    updateItem(id, {
+                      durationDays: event.target.value,
+                      quantity: undefined,
+                    })
+                  }
                 />
               </div>
               {frequency === "custom" && (
@@ -313,8 +366,19 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
                   type="number"
                   required
                   min={1}
-                  max={10000}
+                  max={maxDispenseQuantity}
+                  value={quantity ?? calculatedQuantity ?? ""}
+                  onChange={(event) => updateItem(id, { quantity: event.target.value })}
+                  aria-describedby={`${prefix}-quantity-help`}
                 />
+                <p
+                  id={`${prefix}-quantity-help`}
+                  className="text-muted-foreground mt-1 text-xs"
+                >
+                  {quantity === undefined && calculatedQuantity !== null
+                    ? "Calculated from the directions. You can edit the total."
+                    : "Enter the total if the directions can’t be calculated."}
+                </p>
               </div>
               {!asNeeded && (
                 <Button

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { maxDispenseQuantity, maxPrescriptionDays } from "@/lib/prescription-quantity";
 
 export const prescriptionEncounterParamsSchema = z.object({ id: z.uuid() }).strict();
 export const prescriptionParamsSchema = z.object({ id: z.uuid() }).strict();
@@ -7,8 +8,8 @@ const prescriptionDirectionsSchema = z
   .object({
     dosage: z.string().trim().min(1).max(200),
     frequency: z.string().trim().min(1).max(200),
-    durationDays: z.number().int().min(1).max(365),
-    quantity: z.number().int().min(1).max(10000),
+    durationDays: z.number().int().min(1).max(maxPrescriptionDays),
+    quantity: z.number().int().min(1).max(maxDispenseQuantity),
     instructions: z.string().trim().min(1).max(1000).optional(),
   })
   .strict();
