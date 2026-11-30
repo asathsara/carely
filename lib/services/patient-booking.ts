@@ -6,6 +6,7 @@ import { user } from "@/lib/db/schema/auth";
 import { doctor } from "@/lib/db/schema/doctor";
 import { doctorAvailability } from "@/lib/db/schema/doctor-availability";
 import { patient } from "@/lib/db/schema/patient";
+import { queueEntry } from "@/lib/db/schema/queue-entry";
 import { specialty } from "@/lib/db/schema/specialty";
 import {
   cancelAppointmentSchema,
@@ -84,12 +85,14 @@ export async function getPatientAppointments(
       feeAmount: appointment.feeAmount,
       startTime: doctorAvailability.startTime,
       endTime: doctorAvailability.endTime,
+      queueEntryId: queueEntry.id,
     })
     .from(appointment)
     .innerJoin(patient, eq(appointment.patientId, patient.id))
     .innerJoin(doctor, eq(appointment.doctorId, doctor.id))
     .innerJoin(user, eq(doctor.userId, user.id))
     .leftJoin(specialty, eq(doctor.specialtyId, specialty.id))
+    .leftJoin(queueEntry, eq(queueEntry.appointmentId, appointment.id))
     .leftJoin(
       doctorAvailability,
       and(
@@ -109,14 +112,12 @@ export async function getPatientAppointments(
       asc(appointment.id)
     );
   const now = colomboNow();
-  return rows.map((row) => {
+  return rows.map(({ queueEntryId, ...row }) => {
     const future =
       row.date > now.date ||
       (row.date === now.date && (!row.endTime || now.time < row.endTime));
-    return {
-      ...row,
-      isUpcoming: row.status === "booked" && future,
-      canCancel: row.status === "booked" && future,
-    };
+    const isCheckedIn = queueEntryId !== null;
+    const isUpcoming = row.status === "booked" && future;
+    return { ...row, isCheckedIn, isUpcoming, canCancel: isUpcoming && !isCheckedIn };
   });
 }

@@ -1,6 +1,5 @@
 "use client";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,10 +20,11 @@ import type { PatientAppointmentView } from "@/lib/schemas/booking";
 
 export function AppointmentCard({
   appointment,
+  onUpdated,
 }: {
   appointment: PatientAppointmentView;
+  onUpdated: () => Promise<void>;
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -40,10 +40,12 @@ export function AppointmentCard({
         { method: "POST" }
       );
       const result = await response.json();
-      if (!response.ok || !result.success)
+      if (!response.ok || !result.success) {
+        if (response.status === 409) void onUpdated();
         throw new Error(result.error ?? "Unable to cancel appointment.");
+      }
       setOpen(false);
-      router.refresh();
+      await onUpdated();
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to cancel. Please try again."
@@ -56,7 +58,9 @@ export function AppointmentCard({
   return (
     <article className="space-y-3 rounded-xl border p-4">
       <StatusBadge tone={appointment.isUpcoming ? "green" : "blue"}>
-        {appointmentStatus(appointment.status)}
+        {appointment.status === "booked" && appointment.isCheckedIn
+          ? "Checked in"
+          : appointmentStatus(appointment.status)}
       </StatusBadge>
       <h3 className="font-semibold">{appointment.doctorName}</h3>
       <p className="text-muted-foreground text-sm">
@@ -74,7 +78,7 @@ export function AppointmentCard({
       {appointment.feeAmount && (
         <p className="text-sm">Consultation fee: LKR {appointment.feeAmount}</p>
       )}
-      {appointment.canCancel && (
+      {appointment.canCancel && !appointment.isCheckedIn && (
         <Dialog
           open={open}
           onOpenChange={(value) => {

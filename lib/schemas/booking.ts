@@ -105,6 +105,7 @@ export interface PatientAppointmentView {
   feeAmount: string | null;
   startTime: string | null;
   endTime: string | null;
+  isCheckedIn: boolean;
   isUpcoming: boolean;
   canCancel: boolean;
 }
