@@ -6,6 +6,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 import { SpecialtySelect } from "@/components/admin/specialty-select";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogClose,
@@ -18,7 +19,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
-import { Panel } from "@/components/workspace/workspace-ui";
 import {
   visitReasonCreateSchema,
   visitReasonUpdateSchema,
@@ -283,10 +283,7 @@ export function DoctorReasonConfig() {
   const clearMessage = () => setMessage("");
 
   return (
-    <Panel title="Visit reasons" className="min-w-0">
-      <p className="text-muted-foreground mb-5 text-sm">
-        Each reason maps patients to active doctors in one specialty.
-      </p>
+    <Card className="min-w-0 p-4 sm:p-6">
       <p role="status" className={message ? "text-primary mb-3 text-sm" : "sr-only"}>
         {message}
       </p>
@@ -338,6 +335,6 @@ export function DoctorReasonConfig() {
           </Button>
         </>
       )}
-    </Panel>
+    </Card>
   );
 }

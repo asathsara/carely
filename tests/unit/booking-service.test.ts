@@ -12,11 +12,16 @@ const input = {
   date: "2026-11-17",
   actor: { userId: "patient-owner", role: "patient" },
 };
-function prepare(activeCount: number) {
+const visitReasonId = "33333333-3333-4333-8333-333333333333";
+
+function prepare(activeCount: number, visitReasonMatches?: boolean) {
   const rows = [
     [{ role: "patient", banned: false }],
     [{ userId: input.actor.userId }],
     [{ isActive: true, banned: false, role: "doctor", consultationFee: "1000.00" }],
+    ...(visitReasonMatches === undefined
+      ? []
+      : [visitReasonMatches ? [{ id: visitReasonId }] : []]),
     [{ isActive: true, endTime: "12:00:00", maxPatients: 2 }],
     [{ activeCount, lastNumber: activeCount }],
   ];
@@ -59,6 +64,25 @@ describe("Booking capacity", () => {
       success: false,
       statusCode: 409,
       code: "SESSION_FULL",
+    });
+    expect(insert).not.toHaveBeenCalled();
+  });
+});
+
+describe("Booking with a visit reason", () => {
+  it("saves the matched visit reason with the appointment", async () => {
+    const { values } = prepare(0, true);
+    expect(await bookAppointment({ ...input, visitReasonId })).toMatchObject({
+      success: true,
+    });
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({ visitReasonId }));
+  });
+
+  it("rejects a visit reason that does not match the doctor", async () => {
+    const { insert } = prepare(0, false);
+    expect(await bookAppointment({ ...input, visitReasonId })).toMatchObject({
+      success: false,
+      code: "REASON_DOCTOR_MISMATCH",
     });
     expect(insert).not.toHaveBeenCalled();
   });

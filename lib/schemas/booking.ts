@@ -83,9 +83,14 @@ export interface PatientDoctorOption {
   consultationFee: string | null;
 }
 
+export interface PatientDoctorSearchOption extends PatientDoctorOption {
+  specialtyId: string | null;
+}
+
 export interface PatientVisitReason {
   id: string;
   name: string;
+  specialtyId: string;
   specialtyName: string;
 }
 

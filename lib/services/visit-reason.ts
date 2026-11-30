@@ -38,7 +38,12 @@ export async function listVisitReasons() {
 
 export async function listPatientVisitReasons() {
   return db
-    .select({ id: visitReason.id, name: visitReason.name, specialtyName: specialty.name })
+    .select({
+      id: visitReason.id,
+      name: visitReason.name,
+      specialtyId: visitReason.specialtyId,
+      specialtyName: specialty.name,
+    })
     .from(visitReason)
     .innerJoin(specialty, eq(visitReason.specialtyId, specialty.id))
     .where(eq(visitReason.isActive, true))

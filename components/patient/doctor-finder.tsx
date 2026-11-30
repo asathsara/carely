@@ -24,36 +24,38 @@ export function DoctorFinder({
         .filter((value): value is string => value !== null)
     )
   ).sort();
+  const search = query.trim().toLowerCase();
   const visible = doctors.filter(
     (doctor) =>
       (!specialty || doctor.specialtyName === specialty) &&
-      `${doctor.name} ${doctor.specialtyName ?? ""}`
-        .toLowerCase()
-        .includes(query.trim().toLowerCase())
+      `${doctor.name} ${doctor.specialtyName ?? ""}`.toLowerCase().includes(search)
   );
   return (
     <div className="space-y-5">
       <Input
         id="patient-doctor-search"
-        label="Search doctor or specialty"
+        type="search"
+        label="Search by doctor name or specialty"
         showLabel
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search doctors..."
       />
-      <div className="flex flex-wrap gap-2" aria-label="Specialty filters">
-        {["", ...specialties].map((value) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={specialty === value ? "default" : "outline"}
-            aria-pressed={specialty === value}
-            onClick={() => setSpecialty(value)}
-          >
-            {value || "All specialties"}
-          </Button>
-        ))}
-      </div>
+      {specialties.length > 1 && (
+        <div role="group" aria-label="Specialty filters" className="flex flex-wrap gap-2">
+          {["", ...specialties].map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={specialty === value ? "default" : "outline"}
+              aria-pressed={specialty === value}
+              onClick={() => setSpecialty(value)}
+            >
+              {value || "All specialties"}
+            </Button>
+          ))}
+        </div>
+      )}
       <section className="space-y-3" aria-live="polite">
         <h2 className="font-semibold">Doctors ({visible.length})</h2>
         {visible.map((doctor) => (
@@ -89,7 +91,9 @@ export function DoctorFinder({
         ))}
         {!visible.length && (
           <p className="text-muted-foreground text-sm">
-            No doctors match your search. Try another specialty or contact reception.
+            {doctors.length || search
+              ? "No doctors match your search. Try a different name or specialty."
+              : "No doctors are currently available. Contact reception for help."}
           </p>
         )}
       </section>
