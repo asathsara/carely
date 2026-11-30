@@ -129,8 +129,8 @@ export function DoctorAvailabilityForm({
         <h2 className="text-lg font-semibold">Weekly clinic schedule</h2>
         <p className="text-muted-foreground text-sm">
           Enable the days you hold a clinic. Each enabled day repeats every week with one
-          clinic session. Enter times in 24-hour format (HH:MM) using Sri Lanka time
-          (Asia/Colombo).
+          clinic session. Pick a time or type it in 24-hour format (HH:MM) using Sri Lanka
+          time (Asia/Colombo).
         </p>
       </div>
       <form onSubmit={handleSubmit(saveAvailability)} className="space-y-4" noValidate>
@@ -162,21 +162,35 @@ export function DoctorAvailabilityForm({
                   )}
                 />
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <TimeInput
-                    id={`clinic-${day.value}-start`}
-                    label="Start time"
-                    required
-                    controlSize="compact"
-                    error={sessionErrors?.startTime?.message}
-                    {...register(`sessions.${index}.startTime`)}
+                  <Controller
+                    name={`sessions.${index}.startTime`}
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <TimeInput
+                        {...field}
+                        id={`clinic-${day.value}-start`}
+                        label="Start time"
+                        required
+                        disabled={isSubmitting}
+                        controlSize="compact"
+                        error={fieldState.error?.message}
+                      />
+                    )}
                   />
-                  <TimeInput
-                    id={`clinic-${day.value}-end`}
-                    label="End time"
-                    required
-                    controlSize="compact"
-                    error={sessionErrors?.endTime?.message}
-                    {...register(`sessions.${index}.endTime`)}
+                  <Controller
+                    name={`sessions.${index}.endTime`}
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <TimeInput
+                        {...field}
+                        id={`clinic-${day.value}-end`}
+                        label="End time"
+                        required
+                        disabled={isSubmitting}
+                        controlSize="compact"
+                        error={fieldState.error?.message}
+                      />
+                    )}
                   />
                   <Input
                     id={`clinic-${day.value}-capacity`}

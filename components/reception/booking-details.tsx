@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CancelAppointmentDialog } from "@/components/reception/cancel-appointment-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { queueDirections, queueStatusLabels } from "@/lib/constants/ui";
 import { appointmentStatus, formatPatientDate } from "@/lib/patient-appointments";
 import type { CheckInRequest, QueueStatus } from "@/lib/schemas/queue";
@@ -38,9 +39,12 @@ export function BookingDetails({
   booking: ReceptionAppointment;
   onUpdated: () => Promise<void>;
 }) {
+  const destinationLabel = useId();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  const [destination, setDestination] = useState<CheckInRequest["destination"]>();
+  const [destination, setDestination] = useState<NonNullable<
+    CheckInRequest["destination"]
+  > | null>(null);
   const [checkedInStatus, setCheckedInStatus] = useState<QueueStatus | null>(null);
   const [cancelled, setCancelled] = useState(false);
   const [error, setError] = useState("");
@@ -100,7 +104,7 @@ export function BookingDetails({
             open={open}
             onOpenChange={(nextOpen) => {
               if (nextOpen) {
-                setDestination(undefined);
+                setDestination(null);
                 setError("");
               }
               setOpen(nextOpen);
@@ -117,25 +121,28 @@ export function BookingDetails({
                   appointment #{booking.appointmentNo}.
                 </DialogDescription>
               </DialogHeader>
-              <fieldset disabled={pending} className="space-y-2">
-                <legend className="mb-2 text-sm font-medium">Send patient to</legend>
-                {destinations.map(({ value, label }) => (
-                  <label
-                    key={value}
-                    className="flex items-center gap-2 rounded-md border p-3 text-sm"
-                  >
-                    <input
-                      type="radio"
-                      name={`check-in-${booking.id}`}
-                      value={value}
-                      checked={destination === value}
-                      onChange={() => setDestination(value)}
-                      className="accent-primary"
-                    />
-                    {label}
-                  </label>
-                ))}
-              </fieldset>
+              <div>
+                <p id={destinationLabel} className="mb-2 text-sm font-medium">
+                  Send patient to
+                </p>
+                <RadioGroup
+                  aria-labelledby={destinationLabel}
+                  disabled={pending}
+                  required
+                  value={destination}
+                  onValueChange={setDestination}
+                >
+                  {destinations.map(({ value, label }) => (
+                    <label
+                      key={value}
+                      className="flex items-center gap-2 rounded-md border p-3 text-sm"
+                    >
+                      <RadioGroupItem value={value} />
+                      {label}
+                    </label>
+                  ))}
+                </RadioGroup>
+              </div>
               {error && (
                 <p role="alert" className="text-destructive text-sm">
                   {error}

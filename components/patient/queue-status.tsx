@@ -77,17 +77,19 @@ export function QueueStatus({ appointment }: { appointment?: PatientAppointmentV
           {error}
         </p>
       )}
-      <Button type="button" variant="outline" onClick={() => void refresh()}>
-        Refresh now
-      </Button>
-      {visit && (
-        <Link
-          href="/patient/appointments"
-          className={buttonVariants({ variant: "outline" })}
-        >
-          View appointments
-        </Link>
-      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => void refresh()}>
+          Refresh now
+        </Button>
+        {visit && (
+          <Link
+            href="/patient/appointments"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            View appointments
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
