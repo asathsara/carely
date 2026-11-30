@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import { writePharmacy } from "./pharmacy-api";
 import type {
@@ -64,17 +65,24 @@ export function PrescriptionReader() {
   }
   return (
     <>
-      <form onSubmit={load} className="flex gap-3 rounded-xl border p-4">
-        <input
-          value={id}
-          onChange={(event) => setId(event.target.value)}
-          placeholder="Prescription UUID"
-          aria-label="Prescription ID"
-          className="min-w-0 flex-1 rounded-md border px-3"
-          disabled={pending}
-          required
-        />
-        <Button type="submit" disabled={pending}>
+      <form
+        onSubmit={load}
+        className="flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-end"
+      >
+        <div className="min-w-0 flex-1">
+          <Input
+            id="prescription-lookup"
+            label="Prescription ID"
+            showLabel
+            value={id}
+            onChange={(event) => setId(event.target.value)}
+            placeholder="Prescription UUID"
+            controlSize="compact"
+            disabled={pending}
+            required
+          />
+        </div>
+        <Button type="submit" className="min-h-11" disabled={pending}>
           {action === "search" ? "Finding prescription…" : "Find prescription"}
         </Button>
       </form>

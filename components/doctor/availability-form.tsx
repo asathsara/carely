@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { TimeInput } from "@/components/ui/time-input";
 import { AvailabilitySkeleton } from "@/components/doctor/availability-skeleton";
 import {
   saveAvailabilitySchema,
@@ -128,7 +129,8 @@ export function DoctorAvailabilityForm({
         <h2 className="text-lg font-semibold">Weekly clinic schedule</h2>
         <p className="text-muted-foreground text-sm">
           Enable the days you hold a clinic. Each enabled day repeats every week with one
-          clinic session. All times are in Sri Lanka time (Asia/Colombo).
+          clinic session. Enter times in 24-hour format (HH:MM) using Sri Lanka time
+          (Asia/Colombo).
         </p>
       </div>
       <form onSubmit={handleSubmit(saveAvailability)} className="space-y-4" noValidate>
@@ -160,22 +162,18 @@ export function DoctorAvailabilityForm({
                   )}
                 />
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <Input
+                  <TimeInput
                     id={`clinic-${day.value}-start`}
                     label="Start time"
-                    showLabel
-                    type="time"
-                    step={60}
+                    required
                     controlSize="compact"
                     error={sessionErrors?.startTime?.message}
                     {...register(`sessions.${index}.startTime`)}
                   />
-                  <Input
+                  <TimeInput
                     id={`clinic-${day.value}-end`}
                     label="End time"
-                    showLabel
-                    type="time"
-                    step={60}
+                    required
                     controlSize="compact"
                     error={sessionErrors?.endTime?.message}
                     {...register(`sessions.${index}.endTime`)}

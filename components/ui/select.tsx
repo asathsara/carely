@@ -70,4 +70,46 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
   );
 }
 
-export { Select, SelectGroup, SelectValue, SelectTrigger, SelectContent, SelectItem };
+type SelectFieldProps = Omit<SelectPrimitive.Root.Props<string>, "children" | "items"> & {
+  id: string;
+  label: string;
+  placeholder?: string;
+  items: readonly { value: string; label: string }[];
+};
+
+function SelectField({ id, label, placeholder, items, ...props }: SelectFieldProps) {
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <label htmlFor={id} className="text-foreground block text-xs font-semibold">
+        {label}
+      </label>
+      <Select items={items} {...props}>
+        <SelectTrigger id={id} className="gap-2 text-left">
+          <SelectValue placeholder={placeholder} className="min-w-0 truncate" />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map(({ value, label }) => (
+            <SelectItem key={value} value={value} className="[overflow-wrap:anywhere]">
+              {label}
+            </SelectItem>
+          ))}
+          {items.length === 0 && placeholder && (
+            <SelectItem value="" disabled>
+              {placeholder}
+            </SelectItem>
+          )}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+export {
+  Select,
+  SelectGroup,
+  SelectValue,
+  SelectTrigger,
+  SelectContent,
+  SelectItem,
+  SelectField,
+};

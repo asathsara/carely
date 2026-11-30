@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select";
 import type { NurseQueueEntry } from "@/lib/schemas/intake";
 
 export function PatientVisitPicker({
@@ -41,26 +42,22 @@ export function PatientVisitPicker({
         onChange={(event) => setQuery(event.target.value)}
         disabled={disabled}
       />
-      <div>
-        <label htmlFor="nurse-visit" className="mb-2 block text-sm font-semibold">
-          Visit awaiting intake
-        </label>
-        <select
-          id="nurse-visit"
-          value={selectedId}
-          disabled={disabled}
-          onChange={(event) => onSelect(event.target.value)}
-          className="bg-card min-h-11 w-full rounded-lg border px-3 text-sm"
-        >
-          <option value="">Choose a patient</option>
-          {options.map((entry) => (
-            <option key={entry.encounterId} value={entry.encounterId}>
-              #{entry.appointmentNo} · {entry.patient.fullName} ·{" "}
-              {entry.patient.patientNo} · {entry.doctorName}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        id="nurse-visit"
+        label="Visit awaiting intake"
+        items={[
+          { value: "", label: "Choose a patient" },
+          ...options.map((entry) => ({
+            value: entry.encounterId,
+            label: `#${entry.appointmentNo} · ${entry.patient.fullName} · ${entry.patient.patientNo} · ${entry.doctorName}`,
+          })),
+        ]}
+        value={selected?.encounterId ?? ""}
+        disabled={disabled}
+        onValueChange={(value) => {
+          if (value !== null && value !== (selected?.encounterId ?? "")) onSelect(value);
+        }}
+      />
       {!unavailable && !matches.length && (
         <EmptyState
           compact

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SelectField } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { LoadingFields, LoadingRows } from "@/components/workspace/loading-skeleton";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
 import type { DoctorConsultationQueueResponse } from "@/lib/schemas/consultation";
@@ -116,30 +118,22 @@ export function ClinicalRecordWorkspace() {
           />
         ) : (
           <>
-            <label className="mb-2 block text-sm font-medium" htmlFor="encounter">
-              Active consultation
-            </label>
-            <select
+            <SelectField
               id="encounter"
-              className="w-full rounded-md border p-3"
-              value={selectedEncounterId}
+              label="Active consultation"
+              placeholder="Select an active consultation"
+              items={active.map((entry) => ({
+                value: entry.encounterId,
+                label: `#${entry.appointmentNo} · ${entry.patient.fullName}`,
+              }))}
+              value={selectedEncounterId || null}
               disabled={pending}
-              onChange={(event) => {
-                const nextId = event.target.value;
-                if (nextId === selectedEncounterId) return;
+              onValueChange={(nextId) => {
+                if (!nextId || nextId === selectedEncounterId) return;
                 setEncounterId(nextId);
                 setNotesResult(null);
               }}
-            >
-              <option value="" disabled>
-                Select an active consultation
-              </option>
-              {active.map((entry) => (
-                <option key={entry.encounterId} value={entry.encounterId}>
-                  #{entry.appointmentNo} · {entry.patient.fullName}
-                </option>
-              ))}
-            </select>
+            />
             {queueError && (
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <p role="alert" className="text-destructive text-sm">
@@ -154,16 +148,13 @@ export function ClinicalRecordWorkspace() {
         )}
       </section>
       <form onSubmit={save} className="rounded-xl border p-5">
-        <label className="mb-2 block text-sm font-medium" htmlFor="note-content">
-          Clinical note
-        </label>
-        <textarea
+        <Textarea
           id="note-content"
+          label="Clinical note"
           required
           maxLength={5000}
           value={content}
           onChange={(event) => setContent(event.target.value)}
-          className="w-full rounded-md border p-3"
           rows={7}
         />
         <div className="mt-4 flex items-center gap-3">

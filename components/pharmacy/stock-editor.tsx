@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SelectField } from "@/components/ui/select";
 import { Panel } from "@/components/workspace/workspace-ui";
 import { StockItemForm } from "./stock-item-form";
 import { StockBadge } from "./stock-badge";
@@ -124,27 +125,21 @@ export function StockEditor() {
       {medicine && data && (
         <>
           <div className="bg-card space-y-3 rounded-xl border p-4">
-            <label htmlFor="stock-medicine" className="block text-sm font-semibold">
-              Select medicine
-            </label>
-            <select
+            <SelectField
               id="stock-medicine"
-              className="bg-card w-full rounded-lg border p-3 text-sm"
+              label="Select medicine"
+              items={data.medicines.map((item) => ({
+                value: item.id,
+                label: `${item.name} · ${item.strength}${item.isActive ? "" : " (inactive)"}`,
+              }))}
               value={medicine.id}
-              onChange={(event) =>
-                router.replace(
-                  `/pharmacy/stock?medicine=${encodeURIComponent(event.target.value)}`,
-                  { scroll: false }
-                )
-              }
-            >
-              {data.medicines.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} · {item.strength}
-                  {!item.isActive ? " (inactive)" : ""}
-                </option>
-              ))}
-            </select>
+              onValueChange={(id) => {
+                if (!id) return;
+                router.replace(`/pharmacy/stock?medicine=${encodeURIComponent(id)}`, {
+                  scroll: false,
+                });
+              }}
+            />
             <p className="text-sm">
               {medicine.form} · Available quantity:{" "}
               <strong>{medicine.quantityOnHand}</strong>
