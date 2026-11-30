@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
@@ -213,26 +214,18 @@ export function AuditTrail() {
               }
               controlSize="compact"
             />
-            <Input
+            <DatePicker
               id="audit-from"
               label="From date"
-              showLabel
-              type="date"
               value={draftFilters.from}
-              onChange={(event) =>
-                setDraftFilters((current) => ({ ...current, from: event.target.value }))
-              }
+              onChange={(from) => setDraftFilters((current) => ({ ...current, from }))}
               controlSize="compact"
             />
-            <Input
+            <DatePicker
               id="audit-to"
               label="To date"
-              showLabel
-              type="date"
               value={draftFilters.to}
-              onChange={(event) =>
-                setDraftFilters((current) => ({ ...current, to: event.target.value }))
-              }
+              onChange={(to) => setDraftFilters((current) => ({ ...current, to }))}
               controlSize="compact"
             />
           </div>
