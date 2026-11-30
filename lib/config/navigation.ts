@@ -13,6 +13,7 @@ import {
   ScrollText,
   Search,
   Settings,
+  Stethoscope,
   UserPlus,
   UserRound,
   Users,
@@ -54,6 +55,7 @@ export const roleNavigation: Record<string, NavItem[]> = {
   admin: [
     { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
     { label: "Staff Management", href: "/admin/staff", icon: Users },
+    { label: "Specialties", href: "/admin/specialties", icon: Stethoscope },
     { label: "System Settings", href: "/admin/settings", icon: Settings },
     { label: "Audit Trail", href: "/admin/audit", icon: ScrollText },
     { label: "Doctor Finder", href: "/admin/doctor-finder", icon: Search },

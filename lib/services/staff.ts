@@ -157,23 +157,8 @@ export async function createStaffMember(
     );
   }
 
-  // Validate specialty if role is doctor
-  let resolvedSpecialtyName = "";
-  if (input.role === "doctor") {
-    if (!input.specialtyId) {
-      throw new StaffServiceError("Specialty is required when creating a doctor.", 400);
-    }
-
-    const specialtyRow = await db
-      .select({ id: specialty.id, name: specialty.name })
-      .from(specialty)
-      .where(eq(specialty.id, input.specialtyId))
-      .limit(1);
-
-    if (specialtyRow.length === 0) {
-      throw new StaffServiceError("Selected medical specialty does not exist.", 400);
-    }
-    resolvedSpecialtyName = specialtyRow[0].name;
+  if (input.role === "doctor" && !input.specialtyId) {
+    throw new StaffServiceError("Specialty is required when creating a doctor.", 400);
   }
 
   const userId = crypto.randomUUID();
@@ -183,8 +168,20 @@ export async function createStaffMember(
   const now = new Date();
 
   // Atomic database writes
-  await db.transaction(async (tx) => {
+  const resolvedSpecialtyName = await db.transaction(async (tx) => {
     await assertActiveActor(actor, tx);
+    let specialtyName = "";
+    if (input.role === "doctor" && input.specialtyId) {
+      const [selected] = await tx
+        .select({ name: specialty.name })
+        .from(specialty)
+        .where(eq(specialty.id, input.specialtyId))
+        .for("key share");
+      if (!selected) {
+        throw new StaffServiceError("Selected medical specialty does not exist.", 400);
+      }
+      specialtyName = selected.name;
+    }
     await tx.insert(user).values({
       id: userId,
       name: input.name,
@@ -220,6 +217,7 @@ export async function createStaffMember(
       targetId: userId,
       metadata: { toRole: input.role },
     });
+    return specialtyName;
   });
 
   // Post-commit invitation email dispatch

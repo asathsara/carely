@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
+import { SpecialtySelect } from "@/components/admin/specialty-select";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,9 +24,8 @@ import {
   visitReasonUpdateSchema,
 } from "@/lib/schemas/admin-config";
 
-type Specialty = { id: string; name: string };
 type VisitReasonDraft = z.infer<typeof visitReasonCreateSchema>;
-type VisitReason = VisitReasonDraft & { id: string };
+type VisitReason = VisitReasonDraft & { id: string; specialtyName: string };
 type FieldErrors = Partial<Record<keyof VisitReasonDraft, string[]>>;
 type VisitReasonResponse = {
   reason?: VisitReason;
@@ -36,36 +36,24 @@ type VisitReasonResponse = {
 const reasonsUrl = "/api/admin/visit-reasons";
 const emptyDraft = { name: "", specialtyId: "" };
 
-async function fetchConfiguration(signal: AbortSignal) {
-  const [specialtyResponse, reasonResponse] = await Promise.all([
-    fetch("/api/admin/specialties", { cache: "no-store", signal }),
-    fetch(reasonsUrl, { cache: "no-store", signal }),
-  ]);
-  const specialtyData: { specialties?: Specialty[]; error?: string } =
-    await specialtyResponse.json();
-  const reasonData: { reasons?: VisitReason[]; error?: string } =
-    await reasonResponse.json();
-  if (!specialtyResponse.ok || !reasonResponse.ok) {
-    throw new Error(
-      specialtyData.error ?? reasonData.error ?? "Unable to load configuration."
-    );
+async function fetchReasons(signal: AbortSignal) {
+  const response = await fetch(reasonsUrl, { cache: "no-store", signal });
+  const data: { reasons?: VisitReason[]; error?: string } | null = await response
+    .json()
+    .catch(() => null);
+  if (!response.ok || !data?.reasons) {
+    throw new Error(data?.error ?? "Unable to load visit reasons.");
   }
-
-  return {
-    specialties: specialtyData.specialties ?? [],
-    reasons: reasonData.reasons ?? [],
-  };
+  return data.reasons;
 }
 
 function VisitReasonForm({
   reason,
-  specialties,
   onSaved,
   onDeleted,
   onStart,
 }: {
   reason?: VisitReason;
-  specialties: Specialty[];
   onSaved: (reason: VisitReason) => void;
   onDeleted?: (id: string) => void;
   onStart: () => void;
@@ -92,7 +80,6 @@ function VisitReasonForm({
   const [name, specialtyId] = useWatch({ control, name: ["name", "specialtyId"] });
   const unchanged =
     !!reason && name.trim() === reason.name && specialtyId === reason.specialtyId;
-  const specialtyError = errors.specialtyId?.message;
   const saveError = errors.root?.server?.message;
 
   async function save(values: VisitReasonDraft) {
@@ -174,39 +161,28 @@ function VisitReasonForm({
           {...register("name", { onChange: () => clearErrors("root.server") })}
           error={errors.name?.message}
         />
-        <div className="space-y-1.5">
-          <label
-            className="block text-xs font-semibold"
-            htmlFor={`reason-specialty-${id}`}
-          >
-            Specialty
-          </label>
-          <select
-            id={`reason-specialty-${id}`}
-            required
-            disabled={saving || deleting}
-            aria-invalid={Boolean(specialtyError)}
-            aria-describedby={specialtyError ? `reason-specialty-${id}-error` : undefined}
-            className="border-input bg-background h-11 w-full rounded-md border px-3 text-sm"
-            {...register("specialtyId", { onChange: () => clearErrors("root.server") })}
-          >
-            <option value="">Choose a specialty</option>
-            {specialties.map((specialty) => (
-              <option key={specialty.id} value={specialty.id}>
-                {specialty.name}
-              </option>
-            ))}
-          </select>
-          {specialtyError && (
-            <p
-              id={`reason-specialty-${id}-error`}
-              role="alert"
-              className="text-destructive text-xs"
-            >
-              {specialtyError}
-            </p>
+        <Controller
+          name="specialtyId"
+          control={control}
+          render={({ field, fieldState }) => (
+            <SpecialtySelect
+              id={`reason-specialty-${id}`}
+              value={field.value}
+              onValueChange={(value) => {
+                clearErrors("root.server");
+                field.onChange(value);
+              }}
+              onBlur={field.onBlur}
+              triggerRef={field.ref}
+              currentSpecialty={
+                reason && { id: reason.specialtyId, name: reason.specialtyName }
+              }
+              disabled={saving || deleting}
+              error={fieldState.error?.message}
+              compact
+            />
           )}
-        </div>
+        />
         <div className="flex flex-wrap gap-2 sm:pt-5">
           <Button type="submit" disabled={saving || deleting || unchanged}>
             {saving ? "Saving…" : reason ? "Save changes" : "Add reason"}
@@ -269,23 +245,21 @@ function VisitReasonForm({
 }
 
 export function DoctorReasonConfig() {
-  const [configuration, setConfiguration] = useState<Awaited<
-    ReturnType<typeof fetchConfiguration>
-  > | null>(null);
+  const [reasons, setReasons] = useState<VisitReason[] | null>(null);
   const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState("");
   const [loadRequest, setLoadRequest] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetchConfiguration(controller.signal)
+    void fetchReasons(controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setConfiguration(data);
+        if (!controller.signal.aborted) setReasons(data);
       })
       .catch((cause) => {
         if (!controller.signal.aborted) {
           setLoadError(
-            cause instanceof Error ? cause.message : "Unable to load configuration."
+            cause instanceof Error ? cause.message : "Unable to load visit reasons."
           );
         }
       });
@@ -293,27 +267,16 @@ export function DoctorReasonConfig() {
   }, [loadRequest]);
 
   function updateList(reason: VisitReason, status: string) {
-    setConfiguration(
-      (current) =>
-        current && {
-          ...current,
-          reasons: [
-            ...current.reasons.filter((item) => item.id !== reason.id),
-            reason,
-          ].sort((left, right) => left.name.localeCompare(right.name)),
-        }
+    setReasons((current) =>
+      [...(current ?? []).filter((item) => item.id !== reason.id), reason].sort(
+        (left, right) => left.name.localeCompare(right.name)
+      )
     );
     setMessage(status);
   }
 
   function removeFromList(id: string) {
-    setConfiguration(
-      (current) =>
-        current && {
-          ...current,
-          reasons: current.reasons.filter((reason) => reason.id !== id),
-        }
-    );
+    setReasons((current) => current?.filter((reason) => reason.id !== id) ?? null);
     setMessage("Visit reason deleted.");
   }
 
@@ -327,33 +290,31 @@ export function DoctorReasonConfig() {
       <p role="status" className={message ? "text-primary mb-3 text-sm" : "sr-only"}>
         {message}
       </p>
-      {!configuration && !loadError && (
+      {!reasons && !loadError && (
         <LoadingRows
-          label="Loading visit reasons and specialties…"
+          label="Loading visit reasons…"
           rowClassName="bg-carely-surface border-0"
         />
       )}
-      {configuration && (
+      {reasons && (
         <>
           <div className="space-y-3">
-            {configuration.reasons.map((reason) => (
+            {reasons.map((reason) => (
               <VisitReasonForm
                 key={reason.id}
                 reason={reason}
-                specialties={configuration.specialties}
                 onStart={clearMessage}
                 onSaved={(saved) => updateList(saved, "Visit reason updated.")}
                 onDeleted={removeFromList}
               />
             ))}
-            {!configuration.reasons.length && (
+            {!reasons.length && (
               <p className="text-muted-foreground text-sm">
                 No visit reasons have been configured.
               </p>
             )}
           </div>
           <VisitReasonForm
-            specialties={configuration.specialties}
             onStart={clearMessage}
             onSaved={(saved) => updateList(saved, "Visit reason created.")}
           />

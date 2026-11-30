@@ -1,4 +1,5 @@
-import { asc, count, eq } from "drizzle-orm";
+import { asc, DrizzleQueryError, eq } from "drizzle-orm";
+import postgres from "postgres";
 import { adminConfigActions } from "@/lib/audit/actions/admin-config";
 import { db } from "@/lib/db";
 import { doctor } from "@/lib/db/schema/doctor";
@@ -12,15 +13,38 @@ function requireAdmin(actor: Actor) {
   if (actor.role !== "admin") throw new ServiceError("Forbidden.", 403, "FORBIDDEN");
 }
 
+function handleSpecialtyWriteError(error: unknown): never {
+  const cause = error instanceof DrizzleQueryError ? error.cause : error;
+  if (
+    cause instanceof postgres.PostgresError &&
+    cause.code === "23505" &&
+    cause.constraint_name === "specialty_name_unique"
+  ) {
+    throw new ServiceError(
+      "A specialty with this name already exists.",
+      409,
+      "SPECIALTY_NAME_TAKEN"
+    );
+  }
+  throw error;
+}
+
 export async function listSpecialties() {
-  return db.select({ id: specialty.id, name: specialty.name }).from(specialty).orderBy(asc(specialty.name));
+  return db
+    .select({ id: specialty.id, name: specialty.name })
+    .from(specialty)
+    .orderBy(asc(specialty.name));
 }
 
 export async function createSpecialty(name: string, actor: Actor) {
   requireAdmin(actor);
   return db.transaction(async (tx) => {
     await assertActiveActor(actor, tx);
-    const [created] = await tx.insert(specialty).values({ name }).returning();
+    const [created] = await tx
+      .insert(specialty)
+      .values({ name })
+      .returning()
+      .catch(handleSpecialtyWriteError);
     await recordAudit(tx, {
       actorId: actor.userId,
       action: adminConfigActions.specialtyCreated,
@@ -39,7 +63,8 @@ export async function updateSpecialty(id: string, name: string, actor: Actor) {
       .update(specialty)
       .set({ name })
       .where(eq(specialty.id, id))
-      .returning();
+      .returning()
+      .catch(handleSpecialtyWriteError);
     if (!updated) throw new ServiceError("Specialty not found.", 404, "NOT_FOUND");
     await recordAudit(tx, {
       actorId: actor.userId,
@@ -56,29 +81,57 @@ export async function deleteSpecialty(id: string, actor: Actor) {
   requireAdmin(actor);
   return db.transaction(async (tx) => {
     await assertActiveActor(actor, tx);
-    const [doctorReference] = await tx.select({ total: count() }).from(doctor).where(eq(doctor.specialtyId, id));
-    if (Number(doctorReference.total) > 0) {
-      throw new ServiceError("Specialty is assigned to one or more doctors.", 409, "SPECIALTY_IN_USE");
+    // Serialize the reference checks with writers that assign this specialty.
+    const [current] = await tx
+      .select({ id: specialty.id })
+      .from(specialty)
+      .where(eq(specialty.id, id))
+      .for("update");
+    if (!current) throw new ServiceError("Specialty not found.", 404, "NOT_FOUND");
+
+    const [doctorReference] = await tx
+      .select({ id: doctor.id })
+      .from(doctor)
+      .where(eq(doctor.specialtyId, id))
+      .limit(1);
+    if (doctorReference) {
+      throw new ServiceError(
+        "Specialty is assigned to one or more doctors.",
+        409,
+        "SPECIALTY_IN_USE"
+      );
     }
-    const [reasonReference] = await tx.select({ total: count() }).from(visitReason).where(eq(visitReason.specialtyId, id));
-    if (Number(reasonReference.total) > 0) {
-      throw new ServiceError("Specialty is assigned to one or more visit reasons.", 409, "SPECIALTY_IN_USE");
+    const [reasonReference] = await tx
+      .select({ id: visitReason.id })
+      .from(visitReason)
+      .where(eq(visitReason.specialtyId, id))
+      .limit(1);
+    if (reasonReference) {
+      throw new ServiceError(
+        "Specialty is linked to one or more visit reasons.",
+        409,
+        "SPECIALTY_IN_USE"
+      );
     }
-    const [deleted] = await tx.delete(specialty).where(eq(specialty.id, id)).returning();
-    if (!deleted) throw new ServiceError("Specialty not found.", 404, "NOT_FOUND");
+    await tx.delete(specialty).where(eq(specialty.id, id));
   });
 }
 
-export async function changeDoctorSpecialty(userId: string, specialtyId: string, actor: Actor) {
+export async function changeDoctorSpecialty(
+  userId: string,
+  specialtyId: string,
+  actor: Actor
+) {
   requireAdmin(actor);
   return db.transaction(async (tx) => {
     await assertActiveActor(actor, tx);
     const [selectedSpecialty] = await tx
-      .select({ id: specialty.id })
+      .select({ id: specialty.id, name: specialty.name })
       .from(specialty)
       .where(eq(specialty.id, specialtyId))
-      .limit(1);
-    if (!selectedSpecialty) throw new ServiceError("Specialty not found.", 404, "SPECIALTY_NOT_FOUND");
+      .for("key share");
+    if (!selectedSpecialty)
+      throw new ServiceError("Specialty not found.", 404, "SPECIALTY_NOT_FOUND");
     const [updated] = await tx
       .update(doctor)
       .set({ specialtyId })
@@ -92,6 +145,6 @@ export async function changeDoctorSpecialty(userId: string, specialtyId: string,
       targetId: userId,
       metadata: { changedFields: ["specialtyId"] },
     });
-    return updated;
+    return { doctor: updated, specialty: selectedSpecialty };
   });
 }
