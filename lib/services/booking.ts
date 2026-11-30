@@ -169,6 +169,9 @@ export async function bookAppointment(
 
         const [totals] = await tx
           .select({
+            alreadyBooked: sql<boolean>`count(*) filter (
+              where ${appointment.patientId} = ${patientId} and ${appointment.status} <> 'cancelled'
+            ) > 0`,
             activeCount:
               sql<number>`count(*) filter (where ${appointment.status} <> 'cancelled')`.mapWith(
                 Number
@@ -180,6 +183,15 @@ export async function bookAppointment(
           .where(
             and(eq(appointment.doctorId, doctorId), eq(appointment.appointmentDate, date))
           );
+        if (totals.alreadyBooked) {
+          return failure(
+            "APPOINTMENT_ALREADY_BOOKED",
+            actor.role === "patient"
+              ? "You already have an appointment with this doctor on this date."
+              : "This patient already has an appointment with this doctor on this date.",
+            409
+          );
+        }
         if (totals.activeCount >= availability.maxPatients) {
           return failure("SESSION_FULL", "Session is fully booked", 409);
         }
@@ -225,7 +237,8 @@ export async function bookAppointment(
 
 /** Read-only discovery snapshot. Booking must recheck availability under its lock. */
 export async function getOpenDatesForDoctor(
-  doctorId: string
+  doctorId: string,
+  bookingPatient?: { patientId: string } | { userId: string }
 ): Promise<OpenDatesResponse> {
   if (!openDatesQuerySchema.safeParse({ doctorId }).success) {
     throw new BookingServiceError("Provide a valid doctorId.", 400, "INVALID_INPUT");
@@ -269,10 +282,22 @@ export async function getOpenDatesForDoctor(
         eq(doctorAvailability.isActive, true)
       )
     );
+  const matchesPatient = !bookingPatient
+    ? sql`false`
+    : "patientId" in bookingPatient
+      ? eq(appointment.patientId, bookingPatient.patientId)
+      : eq(
+          appointment.patientId,
+          db
+            .select({ id: patient.id })
+            .from(patient)
+            .where(eq(patient.userId, bookingPatient.userId))
+        );
   const counts = await db
     .select({
       date: appointment.appointmentDate,
       bookedCount: sql<number>`count(*)`.mapWith(Number),
+      alreadyBooked: sql<boolean>`count(*) filter (where ${matchesPatient}) > 0`,
     })
     .from(appointment)
     .where(
@@ -286,14 +311,19 @@ export async function getOpenDatesForDoctor(
     .groupBy(appointment.appointmentDate);
 
   const byWeekday = new Map(sessions.map((session) => [session.dayOfWeek, session]));
-  const byDate = new Map(counts.map((count) => [count.date, count.bookedCount]));
+  const byDate = new Map(counts.map((count) => [count.date, count]));
   const dates: OpenDatesResponse["dates"] = [];
   const unavailableDates: OpenDatesResponse["unavailableDates"] = [];
   for (const day of window) {
+    const count = byDate.get(day.date);
+    if (count?.alreadyBooked) {
+      unavailableDates.push({ date: day.date, status: "already_booked" });
+      continue;
+    }
     const session = byWeekday.get(day.dayOfWeek);
     if (!session) continue;
 
-    const bookedCount = byDate.get(day.date) ?? 0;
+    const bookedCount = count?.bookedCount ?? 0;
     const availableCount = session.maxPatients - bookedCount;
     if (availableCount <= 0) {
       unavailableDates.push({ date: day.date, status: "full" });

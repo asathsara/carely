@@ -16,16 +16,34 @@ export async function GET(request: Request) {
       throw new AuthError("Your account is unavailable.", 403);
     }
 
-    const doctorIds = new URL(request.url).searchParams.getAll("doctorId");
-    const input = openDatesQuerySchema.safeParse({ doctorId: doctorIds[0] });
-    if (doctorIds.length !== 1 || !input.success) {
+    const params = new URL(request.url).searchParams;
+    const doctorIds = params.getAll("doctorId");
+    const patientIds = params.getAll("patientId");
+    const input = openDatesQuerySchema.safeParse({
+      doctorId: doctorIds[0],
+      patientId: patientIds[0],
+    });
+    if (doctorIds.length !== 1 || patientIds.length > 1 || !input.success) {
       return NextResponse.json(
-        { error: "Provide a single valid doctorId.", code: "INVALID_INPUT" },
+        {
+          error: "Provide a valid doctor ID and, if included, one patient ID.",
+          code: "INVALID_INPUT",
+        },
         { status: 400, headers }
       );
     }
+    const { doctorId, patientId } = input.data;
+    const isPatient = session.user.role === "patient";
+    if (isPatient && patientId) {
+      throw new AuthError("Patient booking availability is scoped to your account.", 403);
+    }
+    const bookingPatient = isPatient
+      ? { userId: session.user.id }
+      : patientId
+        ? { patientId }
+        : undefined;
 
-    const result = await getOpenDatesForDoctor(input.data.doctorId);
+    const result = await getOpenDatesForDoctor(doctorId, bookingPatient);
     return NextResponse.json(result, { headers });
   } catch (error) {
     unstable_rethrow(error);

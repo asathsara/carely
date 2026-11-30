@@ -28,6 +28,7 @@ import { formatPatientDate, formatSession } from "@/lib/patient-appointments";
 import type {
   BookAppointmentResult,
   OpenDateEntry,
+  OpenDatesResponse,
   PatientDoctorOption,
 } from "@/lib/schemas/booking";
 import type {
@@ -66,8 +67,14 @@ export function OnSiteChanneling() {
     null
   );
   const [patientSearchError, setPatientSearchError] = useState("");
-  const [bookingDoctor, setBookingDoctor] = useState<PatientDoctorOption | null>(null);
+  const [booking, setBooking] = useState<{
+    doctor: PatientDoctorOption;
+    patientId: string;
+  } | null>(null);
+  const bookingDoctor =
+    booking && booking.patientId === patientId ? booking.doctor : null;
   const [openDates, setOpenDates] = useState<OpenDateEntry[]>([]);
+  const [bookedDates, setBookedDates] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState("");
   const [bookingError, setBookingError] = useState("");
   const [pending, setPending] = useState(false);
@@ -156,20 +163,27 @@ export function OnSiteChanneling() {
   }
 
   async function chooseDoctor(doctor: PatientDoctorOption) {
-    setBookingDoctor(doctor);
+    if (!patientId) return;
+    setBooking({ doctor, patientId });
     setOpenDates([]);
+    setBookedDates([]);
     setSelectedDate("");
     setBookingError("");
     setPending(true);
     try {
       const response = await fetch(
-        `/api/appointments/open-dates?doctorId=${encodeURIComponent(doctor.id)}`,
+        `/api/appointments/open-dates?${new URLSearchParams({ doctorId: doctor.id, patientId })}`,
         { cache: "no-store" }
       );
-      const data: { dates?: OpenDateEntry[]; error?: string } = await response.json();
+      const data: OpenDatesResponse & { error?: string } = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Unable to load clinic dates.");
-      setOpenDates(data.dates ?? []);
-      setSelectedDate(data.dates?.[0]?.date ?? "");
+      setOpenDates(data.dates);
+      setBookedDates(
+        data.unavailableDates
+          .filter(({ status }) => status === "already_booked")
+          .map(({ date }) => date)
+      );
+      setSelectedDate(data.dates[0]?.date ?? "");
     } catch (cause) {
       setBookingError(
         cause instanceof Error ? cause.message : "Unable to load clinic dates."
@@ -196,10 +210,15 @@ export function OnSiteChanneling() {
       });
       const data: BookAppointmentResult = await response.json();
       if (!response.ok || !data.success || !data.appointment) {
+        if (data.code === "APPOINTMENT_ALREADY_BOOKED") {
+          setOpenDates((dates) => dates.filter(({ date }) => date !== selectedDate));
+          setBookedDates((dates) => [...new Set([...dates, selectedDate])].sort());
+          setSelectedDate("");
+        }
         throw new Error(data.error ?? "Unable to save the appointment.");
       }
       setReceipt({ ...data.appointment, appointmentNo: data.appointmentNo ?? 0 });
-      setBookingDoctor(null);
+      setBooking(null);
     } catch (cause) {
       setBookingError(
         cause instanceof Error ? cause.message : "Unable to save the appointment."
@@ -370,7 +389,7 @@ export function OnSiteChanneling() {
         <Dialog
           open={!!bookingDoctor}
           onOpenChange={(open) => {
-            if (!pending && !open) setBookingDoctor(null);
+            if (!pending && !open) setBooking(null);
           }}
         >
           <Panel title="Available doctors">
@@ -422,6 +441,14 @@ export function OnSiteChanneling() {
               {pending && openDates.length === 0 && (
                 <LoadingRows label="Loading clinic dates…" count={2} />
               )}
+              {bookedDates.map((date) => (
+                <div key={date} className="bg-muted rounded-md border p-3 text-sm">
+                  <p className="font-medium">{formatPatientDate(date)}</p>
+                  <p className="text-muted-foreground text-xs">
+                    Already booked for this patient
+                  </p>
+                </div>
+              ))}
               {openDates.map((date) => (
                 <Button
                   key={date.date}
@@ -440,7 +467,11 @@ export function OnSiteChanneling() {
                 <EmptyState
                   compact
                   title="No open clinic dates"
-                  description="This doctor has no available appointments in the next 14 days."
+                  description={
+                    bookedDates.length
+                      ? "This doctor has no other open dates in the next 14 days."
+                      : "This doctor has no available appointments in the next 14 days."
+                  }
                 />
               )}
             </div>

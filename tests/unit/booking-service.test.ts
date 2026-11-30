@@ -19,18 +19,27 @@ const visitReasonId = "33333333-3333-4333-8333-333333333333";
 
 function prepare(
   activeCount: number,
-  visitReasonMatches?: boolean,
-  lastNumber = activeCount
+  {
+    visitReasonMatches,
+    lastNumber = activeCount,
+    alreadyBooked = false,
+    role = "patient",
+  }: {
+    visitReasonMatches?: boolean;
+    lastNumber?: number;
+    alreadyBooked?: boolean;
+    role?: string;
+  } = {}
 ) {
   const rows = [
-    [{ role: "patient", banned: false }],
+    [{ role, banned: false }],
     [{ userId: input.actor.userId }],
     [{ isActive: true, banned: false, role: "doctor", consultationFee: "1000.00" }],
     ...(visitReasonMatches === undefined
       ? []
       : [visitReasonMatches ? [{ id: visitReasonId }] : []]),
     [{ isActive: true, endTime: "12:00:00", maxPatients: 2 }],
-    [{ activeCount, lastNumber }],
+    [{ alreadyBooked, activeCount, lastNumber }],
   ];
   const select = vi.fn(() => {
     const query = Object.assign(Promise.resolve(rows.shift() ?? []), {
@@ -75,17 +84,32 @@ describe("Booking capacity", () => {
     expect(insert).not.toHaveBeenCalled();
   });
   it("fills a freed place with a token higher than the cancelled token", async () => {
-    prepare(1, undefined, 2);
+    prepare(1, { lastNumber: 2 });
     expect(await bookAppointment(input)).toMatchObject({
       success: true,
       appointmentNo: 3,
     });
   });
+
+  it.each(["patient", "receptionist"])(
+    "rejects a duplicate booking by a %s before inserting an appointment",
+    async (role) => {
+      const { insert } = prepare(1, { alreadyBooked: true, role });
+      await expect(
+        bookAppointment({ ...input, actor: { ...input.actor, role } })
+      ).resolves.toMatchObject({
+        success: false,
+        statusCode: 409,
+        code: "APPOINTMENT_ALREADY_BOOKED",
+      });
+      expect(insert).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe("Booking with a visit reason", () => {
   it("saves the matched visit reason with the appointment", async () => {
-    const { values } = prepare(0, true);
+    const { values } = prepare(0, { visitReasonMatches: true });
     expect(await bookAppointment({ ...input, visitReasonId })).toMatchObject({
       success: true,
     });
@@ -93,7 +117,7 @@ describe("Booking with a visit reason", () => {
   });
 
   it("rejects a visit reason that does not match the doctor", async () => {
-    const { insert } = prepare(0, false);
+    const { insert } = prepare(0, { visitReasonMatches: false });
     expect(await bookAppointment({ ...input, visitReasonId })).toMatchObject({
       success: false,
       code: "REASON_DOCTOR_MISMATCH",

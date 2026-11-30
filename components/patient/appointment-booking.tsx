@@ -26,7 +26,7 @@ export function AppointmentBooking({
   visitReasonId,
 }: {
   doctor: PatientDoctorOption;
-  visitReasonId: string;
+  visitReasonId?: string;
 }) {
   const router = useRouter();
   const [availability, setAvailability] = useState<OpenDatesResponse | null>(null);
@@ -39,6 +39,9 @@ export function AppointmentBooking({
   const [revision, setRevision] = useState(0);
   const submitting = useRef(false);
   const chosen = availability?.dates.find((entry) => entry.date === date);
+  const hasBookedDate = availability?.unavailableDates.some(
+    (entry) => entry.status === "already_booked"
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -86,6 +89,10 @@ export function AppointmentBooking({
       const result: BookAppointmentResult = await response.json();
       if (!response.ok || !result.success || !result.appointment) {
         setError(result.error ?? "Unable to book. Please try again.");
+        if (result.code === "APPOINTMENT_ALREADY_BOOKED") {
+          setDate("");
+          setOpen(false);
+        }
         refreshDates();
         return;
       }
@@ -150,8 +157,9 @@ export function AppointmentBooking({
           </div>
           {!availability.dates.length && (
             <p className="text-muted-foreground text-sm">
-              No sessions are open in the next 14 days. Try another doctor or contact
-              reception.
+              {hasBookedDate
+                ? "You already have a booking with this doctor. There are no other open dates in the next 14 days."
+                : "No sessions are open in the next 14 days. Try another doctor or contact reception."}
             </p>
           )}
         </fieldset>

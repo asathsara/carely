@@ -20,10 +20,11 @@ export const bookAppointmentSchema = z.object({
 
 export type BookAppointmentInput = z.infer<typeof bookAppointmentSchema>;
 
-export const openDatesQuerySchema = bookAppointmentSchema.pick({ doctorId: true });
+export const openDatesQuerySchema = bookAppointmentSchema
+  .pick({ doctorId: true, patientId: true })
+  .partial({ patientId: true });
 export const patientBookingSchema = bookAppointmentSchema
-  .omit({ patientId: true, visitReasonId: true })
-  .extend({ visitReasonId: z.uuid("Invalid visit reason ID") })
+  .omit({ patientId: true })
   .strict();
 export const cancelAppointmentSchema = z.object({
   appointmentId: z.uuid("Invalid appointment ID"),
@@ -67,7 +68,7 @@ export interface OpenDatesResponse {
   doctorName?: string;
   specialtyName?: string;
   bookingWindow: { startDate: string; endDate: string };
-  unavailableDates: { date: string; status: "full" | "ended" }[];
+  unavailableDates: { date: string; status: "full" | "ended" | "already_booked" }[];
   dates: OpenDateEntry[];
 }
 
