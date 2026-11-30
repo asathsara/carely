@@ -56,8 +56,8 @@ export default async function AppointmentConfirmedPage({
           <FactCard label="Patient number" value={appointment.patientNo} />
         </div>
         <p className="text-muted-foreground text-sm">
-          Your appointment number gives your order within the session. Check in at
-          reception when you arrive; consultation times can vary.
+          Give reception your appointment number when you check in. Consultation times can
+          vary within the session.
         </p>
         <div className="flex flex-wrap gap-3">
           <Link className={buttonVariants({})} href="/patient/appointments">

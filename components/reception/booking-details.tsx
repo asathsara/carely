@@ -16,7 +16,11 @@ import {
 } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { queueDirections, queueStatusLabels } from "@/lib/constants/ui";
-import { appointmentStatus, formatPatientDate } from "@/lib/patient-appointments";
+import {
+  appointmentStatus,
+  formatPatientDate,
+  formatSession,
+} from "@/lib/patient-appointments";
 import type { CheckInRequest, QueueStatus } from "@/lib/schemas/queue";
 import type { ReceptionAppointment } from "@/lib/schemas/reception";
 
@@ -95,6 +99,11 @@ export function BookingDetails({
         {booking.doctorName} · {formatPatientDate(booking.date)}
       </p>
       <p className="mt-2 text-sm">Appointment #{booking.appointmentNo}</p>
+      {booking.startTime && booking.endTime && (
+        <p className="text-muted-foreground mt-1 text-sm">
+          {formatSession(booking.startTime, booking.endTime)}
+        </p>
+      )}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {canCheckIn && (
           <Dialog

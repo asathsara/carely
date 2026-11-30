@@ -13,16 +13,16 @@ This guide describes the live application. See [deployment](deployment.md) for s
 
 | Screen or API | Behavior |
 | --- | --- |
-| `/doctor/availability` and `GET/POST /api/doctor/availability` | Doctors view and update their own weekly sessions. A write updates only submitted weekdays. Disable a day explicitly with `isActive: false`. |
+| `/doctor/availability` and `GET/POST /api/doctor/availability` | Doctors view and update their own weekly sessions. Each day starts with one row, and doctors can add more sessions. A write updates only submitted sessions. Disable a session with `isActive: false`. |
 | `/patient/book` and `GET /api/patient/doctor-finder?reasonId=…` | Search for a doctor and choose a date, or browse by visit reason. The reason-based finder lists active doctors in the mapped specialty, ordered by earliest open clinic date. |
 | `GET /api/appointments/open-dates?doctorId=…` | Returns bookable sessions for today and the following 13 calendar days in `Asia/Colombo`. Dates the signed-in patient has already booked are marked `already_booked`. Reception staff can include `patientId` to see the selected patient's booked dates. |
 | `GET/POST /api/patient/appointments` | Lists the signed-in patient's appointments or books with `doctorId` and `date`. Bookings made by browsing include `visitReasonId`. The server resolves the patient and actor. |
 | `/reception/channeling` and `POST /api/reception/appointments` | Staff can select an existing patient, including a walk-in, and book an open clinic date. The request includes `patientId`, `doctorId`, and `date`. |
 | `POST /api/appointments/:id/cancel` | Patients can cancel their own bookings. Receptionists and admins can cancel for a patient. The service rejects past, checked-in, and completed visits. |
 
-Availability rules use one session per weekday and same-day start and end times. The appointment number is an order within that session. It does not represent an individual appointment time. Current clinic hours come from the recurring rule. The recorded appointment retains its date, number, status, and fee.
+Enabled sessions on the same weekday cannot overlap. Each has its own capacity. Patient and reception bookings select a session and store its hours with the appointment. Appointment numbers remain unique for a doctor and date.
 
-The [booking service](../lib/services/booking.ts) locks the availability row and checks capacity and existing appointments at the time of booking. Each patient can have one non-cancelled appointment per doctor and date. Cancelling frees a place and allows the patient to rebook with a new appointment number. A session closes at its end time. When a reason is provided, the service checks that it matches the doctor's specialty and stores it on the appointment. See [booking validation](../lib/schemas/booking.ts) and [availability validation](../lib/schemas/availability.ts) for the full input contracts.
+The [booking service](../lib/services/booking.ts) locks the doctor row while checking session capacity and existing appointments. Each patient can have one non-cancelled appointment per doctor and date. Cancelling frees a place in its session and allows the patient to rebook with a new appointment number. A session closes at its end time. When a reason is provided, the service checks that it matches the doctor's specialty and stores it on the appointment. See [booking validation](../lib/schemas/booking.ts) and [availability validation](../lib/schemas/availability.ts) for the full input contracts.
 
 ## Reception and live queue
 

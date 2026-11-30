@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ transaction: vi.fn() }));
+import { PgDialect } from "drizzle-orm/pg-core";
+const mocks = vi.hoisted(() => ({ transaction: vi.fn(), select: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: mocks }));
 vi.mock("@/lib/clinic-time", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/clinic-time")>()),
@@ -7,7 +8,12 @@ vi.mock("@/lib/clinic-time", async (importOriginal) => ({
 }));
 import { auditLog } from "@/lib/db/schema/audit-log";
 import { appointment } from "@/lib/db/schema/appointment";
-import { bookAppointment, cancelAppointment } from "@/lib/services/booking";
+import { saveAvailabilitySchema } from "@/lib/schemas/availability";
+import {
+  bookAppointment,
+  cancelAppointment,
+  getOpenDatesForDoctor,
+} from "@/lib/services/booking";
 
 const input = {
   doctorId: "11111111-1111-4111-8111-111111111111",
@@ -16,6 +22,20 @@ const input = {
   actor: { userId: "patient-owner", role: "patient" },
 };
 const visitReasonId = "33333333-3333-4333-8333-333333333333";
+const clinicSession = {
+  id: "55555555-5555-4555-8555-555555555555",
+  dayOfWeek: 2,
+  startTime: "09:00:00",
+  endTime: "12:00:00",
+  isActive: true,
+  maxPatients: 2,
+};
+const laterSession = {
+  ...clinicSession,
+  id: "66666666-6666-4666-8666-666666666666",
+  startTime: "16:00:00",
+  endTime: "18:00:00",
+};
 
 function prepare(
   activeCount: number,
@@ -24,11 +44,13 @@ function prepare(
     lastNumber = activeCount,
     alreadyBooked = false,
     role = "patient",
+    sessions = [clinicSession],
   }: {
     visitReasonMatches?: boolean;
     lastNumber?: number;
     alreadyBooked?: boolean;
     role?: string;
+    sessions?: (typeof clinicSession)[];
   } = {}
 ) {
   const rows = [
@@ -38,13 +60,19 @@ function prepare(
     ...(visitReasonMatches === undefined
       ? []
       : [visitReasonMatches ? [{ id: visitReasonId }] : []]),
-    [{ isActive: true, endTime: "12:00:00", maxPatients: 2 }],
+    sessions,
     [{ alreadyBooked, activeCount, lastNumber }],
   ];
-  const select = vi.fn(() => {
+  const where = vi.fn();
+  const selections = vi.fn();
+  const select = vi.fn((columns?: unknown) => {
+    selections(columns);
     const query = Object.assign(Promise.resolve(rows.shift() ?? []), {
       from: () => query,
-      where: () => query,
+      where: (condition: unknown) => {
+        where(condition);
+        return query;
+      },
       limit: () => query,
       innerJoin: () => query,
       for: () => query,
@@ -56,7 +84,7 @@ function prepare(
   }));
   const insert = vi.fn(() => ({ values }));
   mocks.transaction.mockImplementation(async (run) => run({ select, insert }));
-  return { insert, values };
+  return { insert, values, where, selections };
 }
 beforeEach(() => vi.resetAllMocks());
 describe("Booking capacity", () => {
@@ -83,6 +111,47 @@ describe("Booking capacity", () => {
     });
     expect(insert).not.toHaveBeenCalled();
   });
+
+  it("books the selected session and saves its hours with the appointment", async () => {
+    const { values, where, selections } = prepare(0, {
+      sessions: [laterSession],
+      lastNumber: 3,
+    });
+    const response = await bookAppointment({ ...input, sessionId: laterSession.id });
+
+    expect(response).toMatchObject({ success: true, appointmentNo: 4 });
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        availabilityId: laterSession.id,
+        sessionStartTime: laterSession.startTime,
+        sessionEndTime: laterSession.endTime,
+      })
+    );
+    const dialect = new PgDialect();
+    expect(dialect.sqlToQuery(where.mock.calls[3][0]).params).toContain(laterSession.id);
+    const { activeCount } = selections.mock.calls[4][0];
+    expect(dialect.sqlToQuery(activeCount)).toMatchObject({
+      params: [laterSession.id],
+    });
+  });
+
+  it("asks for a session when a caller only sends a date with multiple choices", async () => {
+    const { insert } = prepare(0, { sessions: [clinicSession, laterSession] });
+    expect(await bookAppointment(input)).toMatchObject({ code: "SESSION_REQUIRED" });
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("rejects a session whose hours changed after the booking was reviewed", async () => {
+    const { insert } = prepare(0, { sessions: [laterSession] });
+    expect(
+      await bookAppointment({
+        ...input,
+        sessionId: laterSession.id,
+        expectedSession: { startTime: "15:00:00", endTime: "17:00:00" },
+      })
+    ).toMatchObject({ code: "SESSION_CHANGED", statusCode: 409 });
+    expect(insert).not.toHaveBeenCalled();
+  });
   it("fills a freed place with a token higher than the cancelled token", async () => {
     prepare(1, { lastNumber: 2 });
     expect(await bookAppointment(input)).toMatchObject({
@@ -105,6 +174,72 @@ describe("Booking capacity", () => {
       expect(insert).not.toHaveBeenCalled();
     }
   );
+});
+
+describe("Daily clinic sessions", () => {
+  it("accepts adjoining sessions, rejects overlaps and lets doctors disable a session", () => {
+    const first = {
+      dayOfWeek: 2,
+      startTime: "09:00",
+      endTime: "12:00",
+      isActive: true,
+      maxPatients: 2,
+    };
+    const second = { ...first, sessionNo: 1, startTime: "12:00", endTime: "14:00" };
+    expect(saveAvailabilitySchema.safeParse({ sessions: [first, second] }).success).toBe(
+      true
+    );
+    const overlap = { ...second, startTime: "11:00" };
+    expect(saveAvailabilitySchema.safeParse({ sessions: [first, overlap] }).success).toBe(
+      false
+    );
+    expect(
+      saveAvailabilitySchema.safeParse({
+        sessions: [first, { ...overlap, isActive: false }],
+      }).success
+    ).toBe(true);
+  });
+
+  it("keeps the date open when one session is full and another has capacity", async () => {
+    const rows = [
+      [
+        {
+          isActive: true,
+          banned: false,
+          role: "doctor",
+          name: "Dr. Test",
+          specialtyName: null,
+        },
+      ],
+      [clinicSession, laterSession],
+      [
+        {
+          date: input.date,
+          sessionId: clinicSession.id,
+          bookedCount: 2,
+          alreadyBooked: false,
+        },
+      ],
+    ];
+    mocks.select.mockImplementation(() => {
+      const query = Object.assign(Promise.resolve(rows.shift() ?? []), {
+        from: () => query,
+        where: () => query,
+        limit: () => query,
+        innerJoin: () => query,
+        leftJoin: () => query,
+        orderBy: () => query,
+        groupBy: () => query,
+      });
+      return query;
+    });
+
+    const result = await getOpenDatesForDoctor(input.doctorId);
+    expect(result.dates.filter(({ date }) => date === input.date)).toMatchObject([
+      { sessionId: laterSession.id, availableCount: 2 },
+    ]);
+    expect(result.unavailableDates.some(({ date }) => date === input.date)).toBe(false);
+  });
 });
 
 describe("Booking with a visit reason", () => {
@@ -135,9 +270,8 @@ describe("Appointment cancellation", () => {
   ) {
     const rows = [
       [{ role, banned: false }],
-      [{ doctorId: input.doctorId, patientUserId: null, date }],
-      [{ endTime: "12:00:00" }],
-      [{ id: appointmentId, status }],
+      [{ patientUserId: null }],
+      [{ id: appointmentId, status, appointmentDate: date, sessionEndTime: "12:00:00" }],
       checkedIn ? [{ id: "queue-entry" }] : [],
     ];
     const select = vi.fn(() => {

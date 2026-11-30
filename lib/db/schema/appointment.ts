@@ -5,12 +5,14 @@ import {
   numeric,
   pgTable,
   text,
+  time,
   timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { doctor } from "./doctor";
+import { doctorAvailability } from "./doctor-availability";
 import { patient } from "./patient";
 import { visitReason } from "./visit-reason";
 
@@ -28,6 +30,11 @@ export const appointment = pgTable(
       onDelete: "restrict",
     }),
     appointmentDate: date("appointment_date", { mode: "string" }).notNull(),
+    availabilityId: uuid("availability_id").references(() => doctorAvailability.id, {
+      onDelete: "restrict",
+    }),
+    sessionStartTime: time("session_start_time"),
+    sessionEndTime: time("session_end_time"),
     appointmentNo: integer("appointment_no").notNull(),
     status: text("status").default("booked").notNull(), // 'booked' | 'cancelled' | 'completed'
     source: text("source").default("online").notNull(), // 'online' | 'reception'

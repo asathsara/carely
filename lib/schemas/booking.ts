@@ -16,6 +16,11 @@ export const bookAppointmentSchema = z.object({
     }, "Appointment date must be a real calendar date"),
   patientId: z.uuid("Invalid patient ID"),
   visitReasonId: z.uuid("Invalid visit reason ID").optional(),
+  sessionId: z.uuid("Invalid clinic session").optional(),
+  expectedSession: z
+    .object({ startTime: z.iso.time(), endTime: z.iso.time() })
+    .strict()
+    .optional(),
 });
 
 export type BookAppointmentInput = z.infer<typeof bookAppointmentSchema>;
@@ -35,13 +40,9 @@ export interface BookAppointmentActor {
   role: "patient" | "receptionist" | "admin" | "doctor" | "nurse" | "pharmacist" | string;
 }
 
-export interface BookAppointmentParams {
-  doctorId: string;
-  date: string; // YYYY-MM-DD
-  patientId: string;
-  visitReasonId?: string;
+export type BookAppointmentParams = BookAppointmentInput & {
   actor: BookAppointmentActor;
-}
+};
 
 export interface BookAppointmentResult {
   success: boolean;
@@ -55,6 +56,7 @@ export interface BookAppointmentResult {
 
 export interface OpenDateEntry {
   date: string; // YYYY-MM-DD
+  sessionId: string;
   dayOfWeek: number; // 0..6
   startTime: string;
   endTime: string;

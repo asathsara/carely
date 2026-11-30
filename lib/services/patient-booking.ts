@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import { appointment } from "@/lib/db/schema/appointment";
 import { user } from "@/lib/db/schema/auth";
 import { doctor } from "@/lib/db/schema/doctor";
-import { doctorAvailability } from "@/lib/db/schema/doctor-availability";
 import { encounter } from "@/lib/db/schema/encounter";
 import { patient } from "@/lib/db/schema/patient";
 import { queueEntry } from "@/lib/db/schema/queue-entry";
@@ -85,8 +84,8 @@ export async function getPatientAppointments(
       appointmentNo: appointment.appointmentNo,
       status: appointment.status,
       feeAmount: appointment.feeAmount,
-      startTime: doctorAvailability.startTime,
-      endTime: doctorAvailability.endTime,
+      startTime: appointment.sessionStartTime,
+      endTime: appointment.sessionEndTime,
       queueEntryId: queueEntry.id,
       encounterStatus: encounter.status,
     })
@@ -101,13 +100,6 @@ export async function getPatientAppointments(
       and(
         eq(encounter.appointmentId, appointment.id),
         eq(encounter.patientId, patient.id)
-      )
-    )
-    .leftJoin(
-      doctorAvailability,
-      and(
-        eq(doctorAvailability.doctorId, doctor.id),
-        sql`${doctorAvailability.dayOfWeek} = extract(dow from ${appointment.appointmentDate})`
       )
     )
     .where(

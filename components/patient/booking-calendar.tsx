@@ -31,7 +31,10 @@ export function BookingCalendar({
   const { startDate, endDate } = bookingWindow;
   const start = calendarDate(startDate);
   const end = calendarDate(endDate);
-  const available = new Map(dates.map((entry) => [entry.date, entry.availableCount]));
+  const available = new Map<string, number>();
+  for (const entry of dates) {
+    available.set(entry.date, (available.get(entry.date) ?? 0) + entry.availableCount);
+  }
   const unavailable = new Map(
     unavailableDates.map((entry) => [entry.date, entry.status])
   );
