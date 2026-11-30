@@ -4,8 +4,9 @@ import { db } from "@/lib/db";
 import { appointment } from "@/lib/db/schema/appointment";
 import { user } from "@/lib/db/schema/auth";
 import { doctor } from "@/lib/db/schema/doctor";
-import { doctorAvailability } from "@/lib/db/schema/doctor-availability";
+import { encounter } from "@/lib/db/schema/encounter";
 import { patient } from "@/lib/db/schema/patient";
+import { queueEntry } from "@/lib/db/schema/queue-entry";
 import { specialty } from "@/lib/db/schema/specialty";
 import {
   cancelAppointmentSchema,
@@ -77,24 +78,28 @@ export async function getPatientAppointments(
       id: appointment.id,
       doctorId: appointment.doctorId,
       doctorName: user.name,
+      patientNo: patient.patientNo,
       specialtyName: specialty.name,
       date: appointment.appointmentDate,
       appointmentNo: appointment.appointmentNo,
       status: appointment.status,
       feeAmount: appointment.feeAmount,
-      startTime: doctorAvailability.startTime,
-      endTime: doctorAvailability.endTime,
+      startTime: appointment.sessionStartTime,
+      endTime: appointment.sessionEndTime,
+      queueEntryId: queueEntry.id,
+      encounterStatus: encounter.status,
     })
     .from(appointment)
     .innerJoin(patient, eq(appointment.patientId, patient.id))
     .innerJoin(doctor, eq(appointment.doctorId, doctor.id))
     .innerJoin(user, eq(doctor.userId, user.id))
     .leftJoin(specialty, eq(doctor.specialtyId, specialty.id))
+    .leftJoin(queueEntry, eq(queueEntry.appointmentId, appointment.id))
     .leftJoin(
-      doctorAvailability,
+      encounter,
       and(
-        eq(doctorAvailability.doctorId, doctor.id),
-        sql`${doctorAvailability.dayOfWeek} = extract(dow from ${appointment.appointmentDate})`
+        eq(encounter.appointmentId, appointment.id),
+        eq(encounter.patientId, patient.id)
       )
     )
     .where(
@@ -109,14 +114,21 @@ export async function getPatientAppointments(
       asc(appointment.id)
     );
   const now = colomboNow();
-  return rows.map((row) => {
+  return rows.map(({ queueEntryId, encounterStatus, ...row }) => {
     const future =
       row.date > now.date ||
       (row.date === now.date && (!row.endTime || now.time < row.endTime));
+    const isCheckedIn = queueEntryId !== null;
+    const hasVisitSummary = row.status !== "cancelled" && encounterStatus === "completed";
+    const status = hasVisitSummary ? "completed" : row.status;
+    const isUpcoming = status === "booked" && future;
     return {
       ...row,
-      isUpcoming: row.status === "booked" && future,
-      canCancel: row.status === "booked" && future,
+      status,
+      isCheckedIn,
+      isUpcoming,
+      hasVisitSummary,
+      canCancel: isUpcoming && !isCheckedIn,
     };
   });
 }

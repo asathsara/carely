@@ -3,7 +3,10 @@ import { db } from "@/lib/db";
 import { user } from "@/lib/db/schema/auth";
 import { doctor } from "@/lib/db/schema/doctor";
 import { doctorAvailability } from "@/lib/db/schema/doctor-availability";
-import type { SaveAvailabilityInput } from "@/lib/schemas/availability";
+import {
+  saveAvailabilitySchema,
+  type SaveAvailabilityInput,
+} from "@/lib/schemas/availability";
 
 export class AvailabilityServiceError extends Error {
   constructor(
@@ -52,7 +55,7 @@ export async function getDoctorAvailability(userId: string) {
     .select()
     .from(doctorAvailability)
     .where(eq(doctorAvailability.doctorId, doctorId))
-    .orderBy(asc(doctorAvailability.dayOfWeek));
+    .orderBy(asc(doctorAvailability.dayOfWeek), asc(doctorAvailability.sessionNo));
 }
 
 export async function saveDoctorAvailability(
@@ -61,21 +64,71 @@ export async function saveDoctorAvailability(
 ) {
   const doctorId = await getActiveDoctorId(userId);
 
-  // One statement saves all submitted weekdays atomically and preserves existing row IDs.
-  // These rows will also be used by the booking engine for capacity locks.
-  const saved = await db
-    .insert(doctorAvailability)
-    .values(input.sessions.map((session) => ({ ...session, doctorId })))
-    .onConflictDoUpdate({
-      target: [doctorAvailability.doctorId, doctorAvailability.dayOfWeek],
-      set: {
-        startTime: sql`excluded.start_time`,
-        endTime: sql`excluded.end_time`,
-        maxPatients: sql`excluded.max_patients`,
-        isActive: sql`excluded.is_active`,
-      },
-    })
-    .returning();
+  return db.transaction(async (tx) => {
+    // Booking takes the same doctor lock before reading the weekly schedule.
+    await tx
+      .select({ id: doctor.id })
+      .from(doctor)
+      .where(eq(doctor.id, doctorId))
+      .for("update");
+    const current = await tx
+      .select()
+      .from(doctorAvailability)
+      .where(eq(doctorAvailability.doctorId, doctorId));
+    const submitted = input.sessions.map((session) => ({
+      ...session,
+      sessionNo: session.sessionNo ?? 0,
+    }));
+    const sessionKey = ({
+      dayOfWeek,
+      sessionNo,
+    }: {
+      dayOfWeek: number;
+      sessionNo: number;
+    }) => `${dayOfWeek}:${sessionNo}`;
+    const schedule = new Map(
+      current.map(
+        ({ dayOfWeek, sessionNo, startTime, endTime, maxPatients, isActive }) => [
+          sessionKey({ dayOfWeek, sessionNo }),
+          {
+            dayOfWeek,
+            sessionNo,
+            startTime: startTime.slice(0, 5),
+            endTime: endTime.slice(0, 5),
+            maxPatients,
+            isActive,
+          },
+        ]
+      )
+    );
+    for (const session of submitted) schedule.set(sessionKey(session), session);
+    const validated = saveAvailabilitySchema.safeParse({
+      sessions: [...schedule.values()],
+    });
+    if (!validated.success) {
+      throw new AvailabilityServiceError(validated.error.issues[0].message, 400);
+    }
 
-  return saved.sort((a, b) => a.dayOfWeek - b.dayOfWeek);
+    await tx
+      .insert(doctorAvailability)
+      .values(submitted.map((session) => ({ ...session, doctorId })))
+      .onConflictDoUpdate({
+        target: [
+          doctorAvailability.doctorId,
+          doctorAvailability.dayOfWeek,
+          doctorAvailability.sessionNo,
+        ],
+        set: {
+          startTime: sql`excluded.start_time`,
+          endTime: sql`excluded.end_time`,
+          maxPatients: sql`excluded.max_patients`,
+          isActive: sql`excluded.is_active`,
+        },
+      });
+    return tx
+      .select()
+      .from(doctorAvailability)
+      .where(eq(doctorAvailability.doctorId, doctorId))
+      .orderBy(asc(doctorAvailability.dayOfWeek), asc(doctorAvailability.sessionNo));
+  });
 }

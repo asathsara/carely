@@ -1,3 +1,4 @@
+import { isNull } from "drizzle-orm";
 import {
   date,
   index,
@@ -5,12 +6,15 @@ import {
   numeric,
   pgTable,
   text,
+  time,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { doctor } from "./doctor";
+import { doctorAvailability } from "./doctor-availability";
 import { patient } from "./patient";
 import { visitReason } from "./visit-reason";
 
@@ -28,6 +32,11 @@ export const appointment = pgTable(
       onDelete: "restrict",
     }),
     appointmentDate: date("appointment_date", { mode: "string" }).notNull(),
+    availabilityId: uuid("availability_id").references(() => doctorAvailability.id, {
+      onDelete: "restrict",
+    }),
+    sessionStartTime: time("session_start_time"),
+    sessionEndTime: time("session_end_time"),
     appointmentNo: integer("appointment_no").notNull(),
     status: text("status").default("booked").notNull(), // 'booked' | 'cancelled' | 'completed'
     source: text("source").default("online").notNull(), // 'online' | 'reception'
@@ -42,11 +51,14 @@ export const appointment = pgTable(
   },
   (table) => [
     index("appointment_patient_date_idx").on(table.patientId, table.appointmentDate),
-    unique("appointment_doctor_date_no_unique").on(
-      table.doctorId,
+    unique("appointment_session_date_no_unique").on(
+      table.availabilityId,
       table.appointmentDate,
       table.appointmentNo
     ),
+    uniqueIndex("appointment_legacy_doctor_date_no_unique")
+      .on(table.doctorId, table.appointmentDate, table.appointmentNo)
+      .where(isNull(table.availabilityId)),
   ]
 );
 

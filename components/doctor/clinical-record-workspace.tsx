@@ -8,6 +8,7 @@ import { SelectField } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadingFields, LoadingRows } from "@/components/workspace/loading-skeleton";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
+import { formatSession } from "@/lib/patient-appointments";
 import type { DoctorConsultationQueueResponse } from "@/lib/schemas/consultation";
 import type { ClinicalNotesResponse } from "@/lib/schemas/clinical-note";
 import { PrescriptionForm } from "./prescription-form";
@@ -21,7 +22,9 @@ export function ClinicalRecordWorkspace() {
   } = useVisiblePolling<DoctorConsultationQueueResponse>("/api/doctor/queue");
   const active = data?.entries.filter((entry) => entry.status === "with_doctor") ?? [];
   const [encounterId, setEncounterId] = useState("");
-  const [content, setContent] = useState("");
+  const [draft, setDraft] = useState<{ encounterId: string; content: string } | null>(
+    null
+  );
   const [notesResult, setNotesResult] = useState<{
     encounterId: string;
     notes: ClinicalNotesResponse["notes"];
@@ -36,6 +39,7 @@ export function ClinicalRecordWorkspace() {
     : (active[0]?.encounterId ?? "");
   const selectedNotes =
     notesResult?.encounterId === selectedEncounterId ? notesResult : null;
+  const content = draft?.encounterId === selectedEncounterId ? draft.content : "";
   const notesLoading = Boolean(selectedEncounterId && !selectedNotes);
   useEffect(() => {
     if (!selectedEncounterId) return;
@@ -88,8 +92,8 @@ export function ClinicalRecordWorkspace() {
             : previous
         );
       }
-      setContent("");
-      setMessage("Clinical note saved.");
+      setDraft(null);
+      setMessage("Visit note saved.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to save note.");
     } finally {
@@ -124,7 +128,11 @@ export function ClinicalRecordWorkspace() {
               placeholder="Select an active consultation"
               items={active.map((entry) => ({
                 value: entry.encounterId,
-                label: `#${entry.appointmentNo} · ${entry.patient.fullName}`,
+                label:
+                  `#${entry.appointmentNo} · ${entry.patient.fullName}` +
+                  (entry.sessionStartTime && entry.sessionEndTime
+                    ? ` · ${formatSession(entry.sessionStartTime, entry.sessionEndTime)}`
+                    : ""),
               }))}
               value={selectedEncounterId || null}
               disabled={pending}
@@ -132,6 +140,7 @@ export function ClinicalRecordWorkspace() {
                 if (!nextId || nextId === selectedEncounterId) return;
                 setEncounterId(nextId);
                 setNotesResult(null);
+                setMessage("");
               }}
             />
             {queueError && (
@@ -150,19 +159,26 @@ export function ClinicalRecordWorkspace() {
       <form onSubmit={save} className="rounded-xl border p-5">
         <Textarea
           id="note-content"
-          label="Clinical note"
+          label="Visit note"
+          aria-describedby="note-visibility"
+          disabled={!selectedEncounterId || pending}
           required
           maxLength={5000}
           value={content}
-          onChange={(event) => setContent(event.target.value)}
+          onChange={(event) =>
+            setDraft({ encounterId: selectedEncounterId, content: event.target.value })
+          }
           rows={7}
         />
+        <p id="note-visibility" className="text-muted-foreground mt-2 text-sm">
+          The patient can read this note after you complete the consultation.
+        </p>
         <div className="mt-4 flex items-center gap-3">
           <Button
             type="submit"
             disabled={!selectedEncounterId || notesLoading || pending}
           >
-            {pending ? "Saving…" : "Save clinical note"}
+            {pending ? "Saving…" : "Save visit note"}
           </Button>
           {message && (
             <span role="status" className="text-sm">

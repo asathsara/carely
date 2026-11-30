@@ -10,7 +10,7 @@ export default function PrescriptionWorkbenchPage() {
     <>
       <PageTitle
         title="Prescriptions"
-        description="Find a prescription by ID, review its items, and dispense it."
+        description="Find a patient’s prescription, review the medicines, and dispense it."
       />
       <PrescriptionReader />
     </>

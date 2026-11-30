@@ -43,6 +43,27 @@
       "when": 1796034948873,
       "tag": "0005_appointment_cancellation_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796037876118,
+      "tag": "0006_optional_nurse_intake",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796050340580,
+      "tag": "0007_multiple_clinic_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796051722669,
+      "tag": "0008_session_appointment_numbers",
+      "breakpoints": true
     }
   ]
 }

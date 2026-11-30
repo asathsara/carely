@@ -5,19 +5,27 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AppointmentCard } from "@/components/patient/appointment-card";
 import { EmptyAppointments } from "@/components/patient/empty-appointments";
+import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
 import type { PatientAppointmentView } from "@/lib/schemas/booking";
 
 export function AppointmentsList({
   appointments,
   hospitalPhone,
+  initialHistory,
 }: {
   appointments: PatientAppointmentView[];
   hospitalPhone: string | null;
+  initialHistory: boolean;
 }) {
-  const [history, setHistory] = useState(false);
-  const upcoming = appointments.filter((item) => item.isUpcoming);
+  const [history, setHistory] = useState(initialHistory);
+  const { data, refresh } = useVisiblePolling<{ appointments: PatientAppointmentView[] }>(
+    "/api/patient/appointments",
+    10_000
+  );
+  const latest = data?.appointments ?? appointments;
+  const upcoming = latest.filter((item) => item.isUpcoming);
   const visible = history
-    ? appointments.filter((item) => !item.isUpcoming).toReversed()
+    ? latest.filter((item) => !item.isUpcoming).toReversed()
     : upcoming;
   return (
     <>
@@ -44,14 +52,19 @@ export function AppointmentsList({
               {history ? "Past appointments" : "Upcoming appointments"}
             </h2>
             {visible.map((appointment) => (
-              <AppointmentCard key={appointment.id} appointment={appointment} />
+              <AppointmentCard
+                key={appointment.id}
+                appointment={appointment}
+                onUpdated={refresh}
+              />
             ))}
-            <p className="text-muted-foreground text-sm">
-              Keep your patient number and appointment reference for reception. For help
-              changing a booking, contact reception.
-            </p>
+            {!history && (
+              <p className="text-muted-foreground text-sm">
+                Give reception your patient number when you check in.
+              </p>
+            )}
             <Link href="/patient/book" className={buttonVariants({ variant: "outline" })}>
-              Find another doctor
+              Book an appointment
             </Link>
           </>
         ) : (

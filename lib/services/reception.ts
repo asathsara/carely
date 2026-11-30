@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import { appointment } from "@/lib/db/schema/appointment";
 import { user } from "@/lib/db/schema/auth";
 import { doctor } from "@/lib/db/schema/doctor";
-import { doctorAvailability } from "@/lib/db/schema/doctor-availability";
 import { patient } from "@/lib/db/schema/patient";
 import { queueEntry } from "@/lib/db/schema/queue-entry";
 import type {
@@ -43,34 +42,23 @@ function receptionAppointmentRows() {
       appointmentNo: appointment.appointmentNo,
       status: appointment.status,
       queueStatus: queueEntry.status,
-      endTime: doctorAvailability.endTime,
+      startTime: appointment.sessionStartTime,
+      endTime: appointment.sessionEndTime,
     })
     .from(appointment)
     .innerJoin(patient, eq(appointment.patientId, patient.id))
     .innerJoin(doctor, eq(appointment.doctorId, doctor.id))
     .innerJoin(user, eq(doctor.userId, user.id))
-    .leftJoin(queueEntry, eq(queueEntry.appointmentId, appointment.id))
-    .leftJoin(
-      doctorAvailability,
-      and(
-        eq(doctorAvailability.doctorId, appointment.doctorId),
-        eq(
-          doctorAvailability.dayOfWeek,
-          sql`extract(dow from ${appointment.appointmentDate})::smallint`
-        )
-      )
-    );
+    .leftJoin(queueEntry, eq(queueEntry.appointmentId, appointment.id));
 }
 
 function toReceptionAppointments(
-  rows: (Omit<ReceptionAppointment, "isUpcoming" | "canCancel"> & {
-    endTime: string | null;
-  })[],
+  rows: Omit<ReceptionAppointment, "isUpcoming" | "canCancel">[],
   now: ReturnType<typeof colomboNow>
 ): ReceptionAppointment[] {
-  return rows.map(({ endTime, ...row }) => {
+  return rows.map((row) => {
     const isUpcoming =
-      row.status === "booked" && isClinicDateOpen(row.date, endTime, now);
+      row.status === "booked" && isClinicDateOpen(row.date, row.endTime, now);
     return { ...row, isUpcoming, canCancel: isUpcoming && row.queueStatus === null };
   });
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogTrigger,
@@ -11,20 +11,22 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { FactCard, StatusBadge } from "@/components/patient/patient-shared";
+import { StatusBadge } from "@/components/patient/patient-shared";
 import {
   appointmentStatus,
   formatPatientDate,
   formatSession,
+  visitSummaryHref,
 } from "@/lib/patient-appointments";
 import type { PatientAppointmentView } from "@/lib/schemas/booking";
 
 export function AppointmentCard({
   appointment,
+  onUpdated,
 }: {
   appointment: PatientAppointmentView;
+  onUpdated: () => Promise<void>;
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -40,10 +42,12 @@ export function AppointmentCard({
         { method: "POST" }
       );
       const result = await response.json();
-      if (!response.ok || !result.success)
+      if (!response.ok || !result.success) {
+        if (response.status === 409) void onUpdated();
         throw new Error(result.error ?? "Unable to cancel appointment.");
+      }
       setOpen(false);
-      router.refresh();
+      await onUpdated();
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to cancel. Please try again."
@@ -56,7 +60,9 @@ export function AppointmentCard({
   return (
     <article className="space-y-3 rounded-xl border p-4">
       <StatusBadge tone={appointment.isUpcoming ? "green" : "blue"}>
-        {appointmentStatus(appointment.status)}
+        {appointment.status === "booked" && appointment.isCheckedIn
+          ? "Checked in"
+          : appointmentStatus(appointment.status)}
       </StatusBadge>
       <h3 className="font-semibold">{appointment.doctorName}</h3>
       <p className="text-muted-foreground text-sm">
@@ -65,16 +71,28 @@ export function AppointmentCard({
       <p className="text-sm font-medium">
         {formatPatientDate(appointment.date)} · Appointment #{appointment.appointmentNo}
       </p>
-      <p className="text-muted-foreground text-sm">
-        Clinic hours: {formatSession(appointment.startTime, appointment.endTime)}
-      </p>
-      <p className="text-muted-foreground text-xs break-all">
-        Reference {appointment.id}
-      </p>
-      {appointment.feeAmount && (
+      {appointment.isUpcoming && (
+        <>
+          <p className="text-muted-foreground text-sm">
+            Clinic hours: {formatSession(appointment.startTime, appointment.endTime)}
+          </p>
+          <p className="text-muted-foreground text-sm">
+            Patient number {appointment.patientNo}
+          </p>
+        </>
+      )}
+      {appointment.isUpcoming && appointment.feeAmount && (
         <p className="text-sm">Consultation fee: LKR {appointment.feeAmount}</p>
       )}
-      {appointment.canCancel && (
+      {appointment.hasVisitSummary && (
+        <Link
+          href={visitSummaryHref(appointment.id)}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          View visit summary
+        </Link>
+      )}
+      {appointment.canCancel && !appointment.isCheckedIn && (
         <Dialog
           open={open}
           onOpenChange={(value) => {
@@ -92,7 +110,6 @@ export function AppointmentCard({
                 {appointment.doctorName} on {formatPatientDate(appointment.date)}?
               </DialogDescription>
             </DialogHeader>
-            <FactCard label="Reference" value={appointment.id} />
             {error && (
               <p role="alert" className="text-destructive text-sm">
                 {error}

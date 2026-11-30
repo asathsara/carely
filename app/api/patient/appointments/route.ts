@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     const parsed = patientBookingSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Choose a valid reason, doctor, and appointment date." },
+        { error: parsed.error.issues[0].message },
         { status: 400, headers: appointmentHeaders }
       );
     }

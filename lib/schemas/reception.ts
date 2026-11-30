@@ -57,6 +57,8 @@ export type ReceptionAppointment = {
   patientNo: string;
   doctorName: string;
   date: string;
+  startTime: string | null;
+  endTime: string | null;
   appointmentNo: number;
   status: string;
   queueStatus: QueueStatus | null;

@@ -31,9 +31,15 @@ export function BookingCalendar({
   const { startDate, endDate } = bookingWindow;
   const start = calendarDate(startDate);
   const end = calendarDate(endDate);
-  const available = new Map(dates.map((entry) => [entry.date, entry.availableCount]));
+  const available = new Map<string, number>();
+  for (const entry of dates) {
+    available.set(entry.date, (available.get(entry.date) ?? 0) + entry.availableCount);
+  }
   const unavailable = new Map(
     unavailableDates.map((entry) => [entry.date, entry.status])
+  );
+  const hasBookedDate = unavailableDates.some(
+    (entry) => entry.status === "already_booked"
   );
 
   return (
@@ -54,12 +60,14 @@ export function BookingCalendar({
         modifiers={{
           available: (day) =>
             available.has(dateKey(day)) && dateKey(day) !== selectedDate,
+          booked: (day) => unavailable.get(dateKey(day)) === "already_booked",
           full: (day) => unavailable.get(dateKey(day)) === "full",
           outsideWindow: (day) => dateKey(day) < startDate || dateKey(day) > endDate,
         }}
         modifiersClassNames={{
           available:
             "[&>button]:bg-carely-primary-soft [&>button]:text-carely-primary-deep [&>button:hover]:bg-secondary",
+          booked: "[&>button]:bg-secondary [&>button]:text-foreground",
           full: "[&>button[aria-label]]:bg-destructive/10 [&>button[aria-label]]:text-destructive",
           outsideWindow: "opacity-60",
         }}
@@ -69,6 +77,8 @@ export function BookingCalendar({
             const capacity = available.get(key);
             if (capacity !== undefined)
               return `${day.getDate()}\n${capacity > 99 ? "99+" : capacity}`;
+            if (unavailable.get(key) === "already_booked")
+              return `${day.getDate()}\nBooked`;
             if (unavailable.get(key) === "full") return `${day.getDate()}\nFull`;
             return String(day.getDate());
           },
@@ -79,6 +89,7 @@ export function BookingCalendar({
             const capacity = available.get(key);
             let status = "No clinic";
             if (capacity !== undefined) status = capacityLabel(capacity);
+            else if (unavailable.get(key) === "already_booked") status = "Already booked";
             else if (unavailable.get(key) === "full") status = "Fully booked";
             else if (unavailable.get(key) === "ended") status = "Clinic session ended";
             else if (key < startDate) status = "Past date";
@@ -92,6 +103,12 @@ export function BookingCalendar({
           <span aria-hidden="true" className="bg-carely-primary-soft size-3 rounded-sm" />
           Available (places left)
         </li>
+        {hasBookedDate && (
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="bg-secondary size-3 rounded-sm" />
+            Already booked by you
+          </li>
+        )}
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="bg-destructive/10 size-3 rounded-sm" />
           Fully booked

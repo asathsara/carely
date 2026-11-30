@@ -26,6 +26,7 @@ import { colomboNow } from "@/lib/clinic-time";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
 import { formatPatientDate } from "@/lib/patient-appointments";
 import type { QueueStatus } from "@/lib/schemas/queue";
+import { queueStatusLabels } from "@/lib/constants/ui";
 
 type Doctor = { id: string; name: string; specialtyName?: string | null };
 type QueueEntry = {
@@ -201,7 +202,7 @@ export function QueueManagement() {
                 {checkInTime.format(new Date(entry.checkedInAt))}
               </p>
             </div>
-            <Badge>{entry.status.replaceAll("_", " ")}</Badge>
+            <Badge>{queueStatusLabels[entry.status]}</Badge>
           </article>
         ))}
         {data && !loading && !error && !entries.length && (

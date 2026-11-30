@@ -30,8 +30,9 @@ Carely brings appointment booking, reception check-in, nursing intake, consultat
 
 ```mermaid
 flowchart LR
-    A["Book a visit"] --> B["Check in"]
-    B --> C["Record intake"]
+    A["Book a visit"] --> B["Check in at reception"]
+    B -->|"Nurse first"| C["Record intake"]
+    B -->|"Direct to doctor"| D["Consult and prescribe"]
     C --> D["Consult and prescribe"]
     D --> E["Dispense medicines"]
 ```

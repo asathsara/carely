@@ -26,7 +26,7 @@ export function PatientProfileForm({
         <div className="min-w-0">
           <p className="font-bold wrap-break-word">{profile.fullName}</p>
           <p className="text-muted-foreground mt-1 text-xs">
-            Patient ID {profile.patientNo}
+            Patient number {profile.patientNo}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <StatusBadge tone={profile.emailVerified ? "green" : "amber"}>

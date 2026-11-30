@@ -70,9 +70,10 @@ export const checkInAppointment: CheckInAppointment = async (input, tx) => {
       return existing;
     }
 
+    const status = input.destination === "doctor" ? "intake_skipped" : "waiting";
     const [created] = await transaction
       .insert(queueEntry)
-      .values({ appointmentId: booking.id, status: "waiting" })
+      .values({ appointmentId: booking.id, status })
       .returning();
 
     // The encounter helper needs the queue row; the appointment lock remains held.
@@ -82,7 +83,7 @@ export const checkInAppointment: CheckInAppointment = async (input, tx) => {
       action: queueActions.checkedIn,
       targetType: "queue_entry",
       targetId: created.id,
-      metadata: { toStatus: "waiting" },
+      metadata: { toStatus: status },
     });
     return created;
   };
@@ -297,7 +298,7 @@ export async function getOwnQueueStatus(actor: {
         .limit(1);
       if (!entry) return { entry: null };
       let position: number | null = null;
-      if (entry.status !== "completed") {
+      if (entry.status !== "waiting" && entry.status !== "completed") {
         const ahead = await tx
           .select({ id: queueEntry.id })
           .from(queueEntry)
@@ -306,6 +307,7 @@ export async function getOwnQueueStatus(actor: {
             and(
               eq(appointment.doctorId, entry.doctorId),
               eq(appointment.appointmentDate, today),
+              ne(queueEntry.status, "waiting"),
               ne(queueEntry.status, "completed"),
               ne(appointment.status, "cancelled")
             )

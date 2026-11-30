@@ -7,18 +7,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Panel } from "@/components/workspace/workspace-ui";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
-import { formatPatientDate } from "@/lib/patient-appointments";
+import { queueStatusLabels } from "@/lib/constants/ui";
+import { formatPatientDate, formatSession } from "@/lib/patient-appointments";
 import type {
   DoctorConsultationEntry,
   DoctorConsultationQueueResponse,
 } from "@/lib/schemas/consultation";
-
-const labels = {
-  waiting: "Awaiting nurse intake",
-  intake_done: "Ready for consultation",
-  with_doctor: "In consultation",
-  completed: "Completed",
-};
+import { isConsultationReady } from "@/lib/schemas/queue";
 
 export function ConsultationQueue() {
   const { data, error, loading, refresh } =
@@ -118,15 +113,18 @@ export function ConsultationQueue() {
               </p>
               <p className="text-muted-foreground mt-1 text-sm">
                 {entry.patient.patientNo}
+                {entry.sessionStartTime && entry.sessionEndTime
+                  ? ` · ${formatSession(entry.sessionStartTime, entry.sessionEndTime)}`
+                  : ""}
               </p>
-              <Badge className="mt-2">{labels[entry.status]}</Badge>
+              <Badge className="mt-2">{queueStatusLabels[entry.status]}</Badge>
               {entry.status === "with_doctor" && !entry.hasClinicalNote && (
                 <p className="text-muted-foreground mt-2 text-sm">
                   Record a clinical note before completing this visit.
                 </p>
               )}
             </div>
-            {entry.status === "intake_done" && (
+            {isConsultationReady(entry.status) && (
               <Button
                 disabled={pending !== null || !!error}
                 onClick={() => void act(entry, "open")}

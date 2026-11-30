@@ -79,14 +79,8 @@ export function BookingBrowser({
   } | null>(null);
   const browseReasonId = mode === "browse" ? reasonId : "";
   const result = response?.reasonId === browseReasonId ? response : null;
-  const searchDoctor =
-    mode === "search" ? doctors.find((item) => item.id === doctorId) : undefined;
-  const compatibleReasons = searchDoctor
-    ? reasons.filter((reason) => reason.specialtyId === searchDoctor.specialtyId)
-    : [];
-  const doctor = searchDoctor ?? result?.doctors.find((item) => item.id === doctorId);
-  const reason = (mode === "search" ? compatibleReasons : reasons).find(
-    (item) => item.id === reasonId
+  const doctor = (mode === "search" ? doctors : result?.doctors)?.find(
+    (item) => item.id === doctorId
   );
   const booking = useRef<HTMLElement>(null);
   const bookingTitle = useRef<HTMLHeadingElement>(null);
@@ -134,7 +128,6 @@ export function BookingBrowser({
   }
 
   function chooseDoctor(selected: PatientDoctorOption) {
-    if (mode === "search" && selected.id !== doctorId) setReasonId("");
     setDoctorId(selected.id);
     requestAnimationFrame(() => {
       bookingTitle.current?.focus({ preventScroll: true });
@@ -214,24 +207,11 @@ export function BookingBrowser({
             </p>
           )}
         </div>
-        {searchDoctor &&
-          (compatibleReasons.length ? (
-            <VisitReasonSelect
-              id="booking-visit-reason"
-              reasons={compatibleReasons}
-              value={reasonId}
-              onChange={setReasonId}
-            />
-          ) : (
-            <p role="status" className="text-muted-foreground text-sm">
-              No visit reasons are available for this doctor. Contact reception to book.
-            </p>
-          ))}
-        {doctor && reason && (
+        {doctor && (
           <AppointmentBooking
-            key={`${doctor.id}-${reason.id}`}
+            key={doctor.id}
             doctor={doctor}
-            visitReasonId={reason.id}
+            visitReasonId={browseReasonId || undefined}
           />
         )}
       </Card>

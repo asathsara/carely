@@ -6,11 +6,18 @@ import type { Actor } from "@/lib/services/access-policy";
 export const queueStatusSchema = z.enum([
   "waiting",
   "intake_done",
+  "intake_skipped",
   "with_doctor",
   "completed",
 ]);
 export type QueueStatus = z.infer<typeof queueStatusSchema>;
-export const checkInAppointmentSchema = z.object({ appointmentId: z.uuid() }).strict();
+export const checkInAppointmentSchema = z
+  .object({
+    appointmentId: z.uuid(),
+    destination: z.enum(["nurse", "doctor"]).optional(),
+  })
+  .strict();
+export type CheckInRequest = z.infer<typeof checkInAppointmentSchema>;
 export const queueQuerySchema = z
   .object({ doctorId: z.uuid(), date: z.string().date() })
   .strict();
@@ -24,10 +31,7 @@ export const transitionQueueEntrySchema = z
 
 // Mutations supplied a transaction MUST reuse it, including their audit write.
 export type CheckInAppointment = (
-  input: {
-    appointmentId: string;
-    actor: Actor;
-  },
+  input: CheckInRequest & { actor: Actor },
   tx?: DbTransaction
 ) => Promise<QueueEntry>;
 export type TransitionQueueEntry = (
@@ -50,6 +54,10 @@ export type ReorderQueue = (
   tx?: DbTransaction
 ) => Promise<QueueEntry>;
 
+export function isConsultationReady(status: QueueStatus) {
+  return status === "intake_done" || status === "intake_skipped";
+}
+
 export function isAllowedQueueTransition(
   from: QueueStatus,
   to: QueueStatus,
@@ -57,7 +65,7 @@ export function isAllowedQueueTransition(
 ) {
   return (
     (from === "waiting" && to === "intake_done" && role === "nurse") ||
-    (from === "intake_done" && to === "with_doctor" && role === "doctor") ||
+    (isConsultationReady(from) && to === "with_doctor" && role === "doctor") ||
     (from === "with_doctor" && to === "completed" && role === "doctor")
   );
 }
