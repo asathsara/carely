@@ -21,7 +21,6 @@ const input = {
   date: "2026-11-17",
   actor: { userId: "patient-owner", role: "patient" },
 };
-const visitReasonId = "33333333-3333-4333-8333-333333333333";
 const clinicSession = {
   id: "55555555-5555-4555-8555-555555555555",
   dayOfWeek: 2,
@@ -40,13 +39,11 @@ const laterSession = {
 function prepare(
   activeCount: number,
   {
-    visitReasonMatches,
     lastNumber = activeCount,
     alreadyBooked = false,
     role = "patient",
     sessions = [clinicSession],
   }: {
-    visitReasonMatches?: boolean;
     lastNumber?: number;
     alreadyBooked?: boolean;
     role?: string;
@@ -57,9 +54,6 @@ function prepare(
     [{ role, banned: false }],
     [{ userId: input.actor.userId }],
     [{ isActive: true, banned: false, role: "doctor", consultationFee: "1000.00" }],
-    ...(visitReasonMatches === undefined
-      ? []
-      : [visitReasonMatches ? [{ id: visitReasonId }] : []]),
     sessions,
     [{ alreadyBooked, activeCount, lastNumber }],
   ];
@@ -89,18 +83,23 @@ function prepare(
 beforeEach(() => vi.resetAllMocks());
 describe("Booking capacity", () => {
   it("books an available place with the next appointment number", async () => {
-    const { values } = prepare(1);
-    expect(await bookAppointment(input)).toMatchObject({
+    const { insert, values } = prepare(1);
+    const result = await bookAppointment(input);
+    expect(result).toMatchObject({
       success: true,
       appointmentNo: 2,
     });
-    expect(values).toHaveBeenCalledWith(
+    expect(insert).toHaveBeenNthCalledWith(1, appointment);
+    expect(values).toHaveBeenNthCalledWith(
+      1,
       expect.objectContaining({
         patientId: input.patientId,
         doctorId: input.doctorId,
         appointmentNo: 2,
       })
     );
+    expect(values.mock.calls[0][0]).not.toHaveProperty("visitReasonId");
+    expect(result.appointment).not.toHaveProperty("visitReasonId");
   });
   it("rejects a full clinic without inserting an appointment", async () => {
     const { insert } = prepare(2);
@@ -259,25 +258,6 @@ describe("Daily clinic sessions", () => {
       expect(result.unavailableDates.some(({ date }) => date === input.date)).toBe(false);
     }
   );
-});
-
-describe("Booking with a visit reason", () => {
-  it("saves the matched visit reason with the appointment", async () => {
-    const { values } = prepare(0, { visitReasonMatches: true });
-    expect(await bookAppointment({ ...input, visitReasonId })).toMatchObject({
-      success: true,
-    });
-    expect(values).toHaveBeenCalledWith(expect.objectContaining({ visitReasonId }));
-  });
-
-  it("rejects a visit reason that does not match the doctor", async () => {
-    const { insert } = prepare(0, { visitReasonMatches: false });
-    expect(await bookAppointment({ ...input, visitReasonId })).toMatchObject({
-      success: false,
-      code: "REASON_DOCTOR_MISMATCH",
-    });
-    expect(insert).not.toHaveBeenCalled();
-  });
 });
 
 describe("Appointment cancellation", () => {

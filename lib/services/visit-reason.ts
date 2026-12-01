@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import type { DbTransaction } from "@/lib/db/types";
 import { specialty } from "@/lib/db/schema/specialty";
 import { visitReason } from "@/lib/db/schema/visit-reason";
-import { appointment } from "@/lib/db/schema/appointment";
 import { doctor } from "@/lib/db/schema/doctor";
 import { user } from "@/lib/db/schema/auth";
 import { assertActiveActor, type Actor } from "@/lib/services/access-policy";
@@ -127,26 +126,10 @@ export async function deleteVisitReason(id: string, actor: Actor) {
   requireAdmin(actor);
   return db.transaction(async (tx) => {
     await assertActiveActor(actor, tx);
-    // Serialize the reference check with inserts that take a foreign-key lock.
-    const [current] = await tx
-      .select({ id: visitReason.id })
-      .from(visitReason)
+    const [deleted] = await tx
+      .delete(visitReason)
       .where(eq(visitReason.id, id))
-      .for("update");
-    if (!current) throw new ServiceError("Visit reason not found.", 404, "NOT_FOUND");
-
-    const [appointmentReference] = await tx
-      .select({ id: appointment.id })
-      .from(appointment)
-      .where(eq(appointment.visitReasonId, id))
-      .limit(1);
-    if (appointmentReference) {
-      throw new ServiceError(
-        "This visit reason is linked to an appointment and cannot be deleted.",
-        409,
-        "VISIT_REASON_IN_USE"
-      );
-    }
-    await tx.delete(visitReason).where(eq(visitReason.id, id));
+      .returning({ id: visitReason.id });
+    if (!deleted) throw new ServiceError("Visit reason not found.", 404, "NOT_FOUND");
   });
 }
