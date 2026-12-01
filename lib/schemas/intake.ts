@@ -67,15 +67,6 @@ export const intakeVitalsSchema = z
   })
   .strict()
   .superRefine((value, context) => {
-    if (
-      !Object.entries(value).some(([key, measurement]) =>
-        key === "additional"
-          ? measurement != null && Object.values(measurement).some((item) => item != null)
-          : measurement != null
-      )
-    ) {
-      context.addIssue({ code: "custom", message: "Record at least one measurement." });
-    }
     const hasSystolic = value.bpSystolic != null;
     const hasDiastolic = value.bpDiastolic != null;
     if (hasSystolic !== hasDiastolic) {
@@ -101,8 +92,7 @@ export const intakeVitalsSchema = z
 export const recordIntakeSchema = z
   .object({
     vitals: intakeVitalsSchema,
-    complaint: z.string().trim().min(1).max(2000),
-    preliminaryNote: z.string().trim().min(1).max(5000),
+    preliminaryNote: z.string().trim().max(5000).optional(),
   })
   .strict();
 
@@ -113,8 +103,8 @@ export type RecordedIntake = {
   encounterId: string;
   queueEntryId: string;
   status: "intake_done";
-  vitalsId: string;
-  preliminaryNoteId: string;
+  vitalsId: string | null;
+  preliminaryNoteId: string | null;
   recordedAt: string;
 };
 export type RecordIntakeResponse = { intake: RecordedIntake };

@@ -1,5 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
+import { availabilityActions } from "@/lib/audit/actions/availability";
 import { db } from "@/lib/db";
+import type { DbTransaction } from "@/lib/db/types";
 import { user } from "@/lib/db/schema/auth";
 import { doctor } from "@/lib/db/schema/doctor";
 import { doctorAvailability } from "@/lib/db/schema/doctor-availability";
@@ -7,19 +9,32 @@ import {
   saveAvailabilitySchema,
   type SaveAvailabilityInput,
 } from "@/lib/schemas/availability";
+import { assertActiveActor, type Actor } from "@/lib/services/access-policy";
+import { recordAudit } from "@/lib/services/audit";
+import { ServiceError } from "@/lib/services/service-error";
 
-export class AvailabilityServiceError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number
-  ) {
-    super(message);
-    this.name = "AvailabilityServiceError";
+async function getScheduleDoctorId(
+  actor: Actor,
+  targetUserId: string,
+  tx?: DbTransaction
+): Promise<string> {
+  const executor = tx ?? db;
+  if (actor.role === "admin") {
+    await assertActiveActor(actor, executor);
+  } else if (actor.role !== "doctor" || actor.userId !== targetUserId) {
+    throw new ServiceError("You can only access your own schedule.", 403, "FORBIDDEN");
   }
-}
 
-async function getActiveDoctorId(userId: string): Promise<string> {
-  const [profile] = await db
+  if (tx) {
+    // Staff changes lock the user before the doctor. Bookings lock only the doctor.
+    await tx
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.id, targetUserId))
+      .for("update");
+  }
+
+  const query = executor
     .select({
       id: doctor.id,
       isActive: doctor.isActive,
@@ -28,53 +43,46 @@ async function getActiveDoctorId(userId: string): Promise<string> {
     })
     .from(doctor)
     .innerJoin(user, eq(doctor.userId, user.id))
-    .where(eq(doctor.userId, userId))
+    .where(eq(doctor.userId, targetUserId))
     .limit(1);
+  const [profile] = await (tx ? query.for("update", { of: doctor }) : query);
 
   if (!profile) {
-    throw new AvailabilityServiceError(
-      "Doctor profile not found. Please contact your administrator.",
-      404
-    );
+    throw new ServiceError("Doctor profile not found.", 404, "DOCTOR_NOT_FOUND");
   }
 
   if (!profile.isActive || profile.banned || profile.role !== "doctor") {
-    throw new AvailabilityServiceError(
-      "Your doctor account is inactive or unavailable.",
-      403
+    throw new ServiceError(
+      "The doctor account is inactive or unavailable.",
+      403,
+      "DOCTOR_INACTIVE"
     );
   }
 
   return profile.id;
 }
 
-export async function getDoctorAvailability(userId: string) {
-  const doctorId = await getActiveDoctorId(userId);
-
-  return db
+function listSchedule(executor: typeof db | DbTransaction, doctorId: string) {
+  return executor
     .select()
     .from(doctorAvailability)
     .where(eq(doctorAvailability.doctorId, doctorId))
     .orderBy(asc(doctorAvailability.dayOfWeek), asc(doctorAvailability.sessionNo));
 }
 
+export async function getDoctorAvailability(actor: Actor, targetUserId: string) {
+  const doctorId = await getScheduleDoctorId(actor, targetUserId);
+  return listSchedule(db, doctorId);
+}
+
 export async function saveDoctorAvailability(
-  userId: string,
+  actor: Actor,
+  targetUserId: string,
   input: SaveAvailabilityInput
 ) {
-  const doctorId = await getActiveDoctorId(userId);
-
   return db.transaction(async (tx) => {
-    // Booking takes the same doctor lock before reading the weekly schedule.
-    await tx
-      .select({ id: doctor.id })
-      .from(doctor)
-      .where(eq(doctor.id, doctorId))
-      .for("update");
-    const current = await tx
-      .select()
-      .from(doctorAvailability)
-      .where(eq(doctorAvailability.doctorId, doctorId));
+    const doctorId = await getScheduleDoctorId(actor, targetUserId, tx);
+    const current = await listSchedule(tx, doctorId);
     const submitted = input.sessions.map((session) => ({
       ...session,
       sessionNo: session.sessionNo ?? 0,
@@ -106,7 +114,7 @@ export async function saveDoctorAvailability(
       sessions: [...schedule.values()],
     });
     if (!validated.success) {
-      throw new AvailabilityServiceError(validated.error.issues[0].message, 400);
+      throw new ServiceError(validated.error.issues[0].message, 400, "INVALID_SCHEDULE");
     }
 
     await tx
@@ -125,10 +133,12 @@ export async function saveDoctorAvailability(
           isActive: sql`excluded.is_active`,
         },
       });
-    return tx
-      .select()
-      .from(doctorAvailability)
-      .where(eq(doctorAvailability.doctorId, doctorId))
-      .orderBy(asc(doctorAvailability.dayOfWeek), asc(doctorAvailability.sessionNo));
+    await recordAudit(tx, {
+      actorId: actor.userId,
+      action: availabilityActions.updated,
+      targetType: "doctor",
+      targetId: doctorId,
+    });
+    return listSchedule(tx, doctorId);
   });
 }

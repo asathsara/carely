@@ -5,22 +5,29 @@ import { LoadingSkeleton } from "@/components/workspace/loading-skeleton";
 export function AppointmentsSkeleton() {
   return (
     <LoadingSkeleton label="Loading appointments…">
-      <div className="mb-5 flex gap-2">
-        <Skeleton className="h-10 w-28" />
-        <Skeleton className="h-10 w-16" />
+      <div className="@container space-y-4">
+        <div className="flex gap-2">
+          <Skeleton className="h-11 w-36" />
+          <Skeleton className="h-11 w-20" />
+        </div>
+        <Skeleton className="h-11 w-full" />
+        <div className="grid gap-4 @min-[44rem]:grid-cols-2">
+          {[0, 1].map((row) => (
+            <Card key={row} className="space-y-4 p-4 sm:p-5">
+              <div className="flex items-center gap-3">
+                <Skeleton className="size-14 shrink-0 rounded-xl" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-5 w-40 max-w-full" />
+                  <Skeleton className="h-4 w-24 max-w-full" />
+                </div>
+                <Skeleton className="h-6 w-16 shrink-0 rounded-full" />
+              </div>
+              <Skeleton className="h-28 w-full" />
+              <Skeleton className="h-11 w-40 max-w-full" />
+            </Card>
+          ))}
+        </div>
       </div>
-      <Card className="space-y-4 p-5 sm:p-6">
-        <Skeleton className="h-6 w-44 max-w-full" />
-        {[0, 1].map((row) => (
-          <div key={row} className="space-y-3 rounded-xl border p-4">
-            <Skeleton className="h-5 w-20" />
-            <Skeleton className="h-6 w-48 max-w-full" />
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-5 w-56 max-w-full" />
-            <Skeleton className="h-4 w-40 max-w-full" />
-          </div>
-        ))}
-      </Card>
     </LoadingSkeleton>
   );
 }

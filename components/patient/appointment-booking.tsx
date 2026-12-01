@@ -142,7 +142,7 @@ export function AppointmentBooking({
       )}
       {availability && (
         <fieldset disabled={loading || !!loadError} className="min-w-0 space-y-3">
-          <legend className="mb-2 text-sm font-semibold">Choose a clinic date</legend>
+          <legend className="mb-2 text-sm font-semibold">Clinic date</legend>
           <p className="text-muted-foreground text-sm">
             Booking is open for the next 14 days, including today.
           </p>
@@ -159,7 +159,7 @@ export function AppointmentBooking({
             <div className="max-w-md">
               <SelectField
                 id="clinic-session"
-                label="Choose a clinic session"
+                label="Clinic time"
                 placeholder="Select a time"
                 value={chosen?.sessionId ?? null}
                 onValueChange={(value) => {
@@ -218,7 +218,7 @@ export function AppointmentBooking({
         disabled={!chosen || loading || !!loadError || pending}
         onClick={() => setOpen(true)}
       >
-        Review appointment
+        Review booking
       </Button>
       <Dialog
         open={open}
@@ -228,7 +228,7 @@ export function AppointmentBooking({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirm appointment</DialogTitle>
+            <DialogTitle>3. Confirm booking</DialogTitle>
             <DialogDescription>
               Review the clinic date and session. Your appointment number is assigned when
               the booking is saved.
@@ -251,13 +251,13 @@ export function AppointmentBooking({
           )}
           <DialogFooter>
             <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
-              Go back
+              Back to date and time
             </Button>
             <Button
               disabled={pending || loading || !chosen || !!loadError}
               onClick={confirm}
             >
-              {pending ? "Booking..." : "Book appointment"}
+              {pending ? "Booking…" : "Confirm booking"}
             </Button>
           </DialogFooter>
         </DialogContent>

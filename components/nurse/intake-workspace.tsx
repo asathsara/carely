@@ -137,7 +137,7 @@ export function IntakeWorkspace({
     <>
       <PageTitle
         title="Nurse Intake"
-        description="Record vitals and preliminary notes, then hand the visit to the doctor."
+        description="Hand visits to the doctor with any vitals or notes you record."
         action={
           <Button
             variant="outline"
@@ -217,8 +217,8 @@ export function IntakeWorkspace({
                   </div>
                 )}
                 <p className="text-muted-foreground my-4 text-sm">
-                  Saving records both sections and finishes nurse intake. Check the
-                  selected patient before submitting.
+                  You can leave both sections blank. Check the selected patient before
+                  handing the visit to the doctor.
                 </p>
                 <Button type="submit" disabled={pending || queueUnavailable}>
                   {pending ? "Saving intake…" : "Save intake and hand to doctor"}

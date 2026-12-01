@@ -102,25 +102,14 @@ export async function listStaffMembers(): Promise<StaffListItem[]> {
       ? !member.banned && (docProfile?.isActive ?? true)
       : !member.banned;
 
-    const department = isDoctor
-      ? docProfile?.specialtyName || "General Practice"
-      : member.role === "nurse"
-        ? "Nursing Care"
-        : member.role === "receptionist"
-          ? "Front Desk"
-          : member.role === "pharmacist"
-            ? "Dispensary"
-            : "Operations";
-
     return {
       id: member.id,
       name: member.name,
       email: member.email,
       role: member.role as StaffRole,
-      department,
       active,
       inviteStatus: isClaimed ? "claimed" : "pending",
-      specialty: docProfile?.specialtyId
+      specialty: isDoctor && docProfile?.specialtyId
         ? {
             id: docProfile.specialtyId,
             name: docProfile.specialtyName || "",
@@ -243,11 +232,9 @@ export async function createStaffMember(
     name: input.name,
     email: normalizedEmail,
     role: input.role,
-    department:
-      input.role === "doctor" ? resolvedSpecialtyName : input.department || "Operations",
     active: true,
     inviteStatus: "pending",
-    specialty: input.specialtyId
+    specialty: input.role === "doctor" && input.specialtyId
       ? {
           id: input.specialtyId,
           name: resolvedSpecialtyName,

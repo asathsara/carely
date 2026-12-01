@@ -36,8 +36,10 @@ describe("Patient booking first screen", () => {
 
     expect(markup).toContain('type="search"');
     expect(markup).toContain("Browse by visit reason");
-    expect(markup).toContain('aria-label="Choose Dr. Chen"');
-    expect(markup).toContain('aria-label="Choose Dr. Rao"');
-    expect(markup).not.toContain("Choose a clinic date");
+    expect(markup).toContain("1. Choose a doctor");
+    expect(markup).toContain('aria-label="View available times for Dr. Chen"');
+    expect(markup).toContain('aria-label="View available times for Dr. Rao"');
+    expect(markup).toContain("2. Choose a date and time");
+    expect(markup).not.toContain("Review booking");
   });
 });
