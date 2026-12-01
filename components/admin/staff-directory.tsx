@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Loader2, Mail, Plus, UserCheck, UserX } from "lucide-react";
+import { DoctorAvailabilityDialog } from "@/components/admin/doctor-availability-dialog";
 import { DoctorSpecialtyDialog } from "@/components/admin/doctor-specialty-dialog";
 import { SpecialtySelect } from "@/components/admin/specialty-select";
 import { Avatar } from "@/components/ui/avatar";
@@ -510,7 +511,10 @@ export function StaffDirectory() {
                     </Badge>
                   )}
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {member.role === "doctor" && member.active && (
+                      <DoctorAvailabilityDialog member={member} />
+                    )}
                     {member.active && member.inviteStatus === "pending" && (
                       <Button
                         variant="outline"

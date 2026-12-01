@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -57,13 +57,17 @@ function weeklyFormValues(
 }
 
 export function DoctorAvailabilityForm({
+  endpoint = "/api/doctor/availability",
   initialAvailability,
   initialError = "",
 }: {
-  initialAvailability: AvailabilityResponse["availability"];
+  endpoint?: string;
+  initialAvailability?: AvailabilityResponse["availability"];
   initialError?: string;
 }) {
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(
+    initialAvailability === undefined && !initialError
+  );
   const [loadError, setLoadError] = useState(initialError);
   const [saveError, setSaveError] = useState("");
   const [message, setMessage] = useState("");
@@ -75,47 +79,58 @@ export function DoctorAvailabilityForm({
     formState: { errors, isSubmitting, isDirty, defaultValues },
   } = useForm<SaveAvailabilityInput>({
     resolver: zodResolver(saveAvailabilitySchema),
-    defaultValues: weeklyFormValues(initialAvailability),
+    defaultValues: weeklyFormValues(initialAvailability ?? []),
   });
   const { fields, append, remove } = useFieldArray({ control, name: "sessions" });
 
-  async function loadAvailability() {
-    setIsLoading(true);
-    setLoadError("");
-    try {
-      const response = await fetch("/api/doctor/availability", { cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || "Unable to load your weekly schedule.");
+  useEffect(() => {
+    if (!isLoading) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function loadAvailability() {
+      try {
+        const response = await fetch(endpoint, { cache: "no-store", signal });
+        const data = await response.json();
+        if (signal.aborted) return;
+        if (!response.ok) {
+          throw new Error(data.error || "Unable to load the weekly schedule.");
+        }
+        reset(weeklyFormValues((data as AvailabilityResponse).availability));
+        setLoadError("");
+      } catch (error) {
+        if (!signal.aborted) {
+          setLoadError(
+            error instanceof Error ? error.message : "Unable to load the weekly schedule."
+          );
+        }
+      } finally {
+        if (!signal.aborted) setIsLoading(false);
       }
-      reset(weeklyFormValues((data as AvailabilityResponse).availability));
-    } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "Unable to load your weekly schedule."
-      );
-    } finally {
-      setIsLoading(false);
     }
-  }
+
+    void loadAvailability();
+    return () => controller.abort();
+  }, [endpoint, isLoading, reset]);
 
   async function saveAvailability(values: SaveAvailabilityInput) {
     setSaveError("");
     setMessage("");
     try {
-      const response = await fetch("/api/doctor/availability", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(values),
       });
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || "Unable to save your weekly schedule.");
+        throw new Error(data.error || "Unable to save the weekly schedule.");
       }
       reset(weeklyFormValues((data as AvailabilityResponse).availability));
       setMessage("Weekly availability saved.");
     } catch (error) {
       setSaveError(
-        error instanceof Error ? error.message : "Unable to save your weekly schedule."
+        error instanceof Error ? error.message : "Unable to save the weekly schedule."
       );
     }
   }
@@ -130,7 +145,7 @@ export function DoctorAvailabilityForm({
         <p role="alert" className="text-destructive text-sm">
           {loadError}
         </p>
-        <Button type="button" variant="outline" onClick={() => void loadAvailability()}>
+        <Button type="button" variant="outline" onClick={() => setIsLoading(true)}>
           Try again
         </Button>
       </Card>

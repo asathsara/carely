@@ -4,7 +4,7 @@ import { LoadingSkeleton } from "@/components/workspace/loading-skeleton";
 
 export function AvailabilitySkeleton() {
   return (
-    <LoadingSkeleton label="Loading your weekly schedule…">
+    <LoadingSkeleton label="Loading weekly schedule…">
       <Card className="space-y-4 p-4 sm:p-6">
         <div className="mb-5 space-y-2">
           <Skeleton className="h-7 w-48 max-w-full" />
