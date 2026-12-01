@@ -10,7 +10,7 @@ export default function AdminStaffPage() {
     <div data-admin-staff-page>
       <PageTitle
         title="Staff Management"
-        description="Manage staff accounts, roles, departments and status."
+        description="Manage staff accounts, roles, doctor specialties, and availability."
       />
       <StaffDirectory />
     </div>
