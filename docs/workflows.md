@@ -51,7 +51,7 @@ Clinical writes use the shared appointment → encounter → queue lock order.
 | `POST /api/encounters/:id/complete` | Requires a visit note and completes the encounter and queue entry in one transaction. The signed-in patient can read the visit notes after completion. |
 | `/doctor/patients` and `GET /api/doctor/patients/:patientId/history` | The page lists patients in the doctor's care. Completed visit history includes recorded vitals, notes, and prescriptions. |
 
-Intake requires at least one measurement and both text fields. The [intake schema](../lib/schemas/intake.ts) defines measurement and field bounds. After handoff, a nurse can reload their own same-day receipt, which shows only the encounter ID and recorded time. The doctor workspace covers consultation and the later clinical workflow.
+A nurse can record vitals, add a preliminary note, or hand off the visit with both sections blank. The [intake schema](../lib/schemas/intake.ts) validates entered measurements, including paired blood-pressure values. After handoff, a nurse can reload their own same-day receipt, which shows only the encounter ID and recorded time. The doctor workspace covers consultation and the later clinical workflow.
 
 ## Prescriptions and pharmacy
 

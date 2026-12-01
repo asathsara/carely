@@ -12,7 +12,7 @@ export function VitalsForm() {
     <fieldset className="space-y-5">
       <legend className="mb-4 text-lg font-semibold">Vitals</legend>
       <p className="text-muted-foreground text-sm">
-        Record at least one measurement. Enter both values when recording blood pressure.
+        Measurements are optional. Enter both values when recording blood pressure.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         {intakeMeasurements.map((field) => (
