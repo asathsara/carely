@@ -15,7 +15,6 @@ export const bookAppointmentSchema = z.object({
       );
     }, "Appointment date must be a real calendar date"),
   patientId: z.uuid("Invalid patient ID"),
-  visitReasonId: z.uuid("Invalid visit reason ID").optional(),
   sessionId: z.uuid("Invalid clinic session").optional(),
   expectedSession: z
     .object({ startTime: z.iso.time(), endTime: z.iso.time() })

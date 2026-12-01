@@ -16,7 +16,6 @@ import { user } from "./auth";
 import { doctor } from "./doctor";
 import { doctorAvailability } from "./doctor-availability";
 import { patient } from "./patient";
-import { visitReason } from "./visit-reason";
 
 export const appointment = pgTable(
   "appointment",
@@ -28,9 +27,6 @@ export const appointment = pgTable(
     doctorId: uuid("doctor_id")
       .notNull()
       .references(() => doctor.id, { onDelete: "restrict" }),
-    visitReasonId: uuid("visit_reason_id").references(() => visitReason.id, {
-      onDelete: "restrict",
-    }),
     appointmentDate: date("appointment_date", { mode: "string" }).notNull(),
     availabilityId: uuid("availability_id").references(() => doctorAvailability.id, {
       onDelete: "restrict",

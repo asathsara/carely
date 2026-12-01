@@ -22,13 +22,7 @@ import type {
   PatientDoctorOption,
 } from "@/lib/schemas/booking";
 
-export function AppointmentBooking({
-  doctor,
-  visitReasonId,
-}: {
-  doctor: PatientDoctorOption;
-  visitReasonId?: string;
-}) {
+export function AppointmentBooking({ doctor }: { doctor: PatientDoctorOption }) {
   const router = useRouter();
   const [availability, setAvailability] = useState<OpenDatesResponse | null>(null);
   const [date, setDate] = useState("");
@@ -94,7 +88,6 @@ export function AppointmentBooking({
           doctorId: doctor.id,
           date: chosen.date,
           sessionId: chosen.sessionId,
-          visitReasonId,
           expectedSession: { startTime: chosen.startTime, endTime: chosen.endTime },
         }),
       });
