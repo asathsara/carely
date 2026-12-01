@@ -1,6 +1,9 @@
+import { CalendarPlus } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { AppointmentsList } from "@/components/patient/appointments-list";
 import { AppointmentsSkeleton } from "@/components/patient/appointments-skeleton";
+import { buttonVariants } from "@/components/ui/button";
 import { PageTitle } from "@/components/workspace/workspace-ui";
 import { requireRole } from "@/lib/auth-guard";
 import { getPatientAppointments } from "@/lib/services/patient-booking";
@@ -37,8 +40,14 @@ export default function PatientAppointmentsPage({
   return (
     <>
       <PageTitle
-        title="Appointments"
-        description="Review your bookings, appointment numbers, and history."
+        title="My appointments"
+        description="Check your upcoming clinic visits or review past appointments."
+        action={
+          <Link href="/patient/book" className={buttonVariants()}>
+            <CalendarPlus aria-hidden="true" />
+            Book an appointment
+          </Link>
+        }
       />
       <Suspense fallback={<AppointmentsSkeleton />}>
         <PatientAppointments searchParams={searchParams} />

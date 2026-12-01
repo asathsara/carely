@@ -19,8 +19,8 @@ export default function PatientBookPage() {
   return (
     <>
       <PageTitle
-        title="Find a doctor"
-        description="Search by doctor name or browse by visit reason to book a clinic date."
+        title="Book an appointment"
+        description="Choose a doctor, pick a clinic date and time, then confirm your booking."
       />
       <Suspense
         fallback={

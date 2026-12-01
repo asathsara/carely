@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export function EmptyAppointments({
@@ -32,13 +30,6 @@ export function EmptyAppointments({
             </p>
           )}
         </>
-      }
-      action={
-        !history && (
-          <Link className={buttonVariants()} href="/patient/book">
-            Book an appointment
-          </Link>
-        )
       }
     />
   );
