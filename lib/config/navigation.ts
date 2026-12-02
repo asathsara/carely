@@ -7,7 +7,6 @@ import {
   ClipboardPlus,
   LayoutDashboard,
   ListOrdered,
-  PackageOpen,
   PackageSearch,
   Pill,
   ScrollText,
@@ -48,7 +47,6 @@ export const roleNavigation = {
   ],
   pharmacy: [
     { label: "Inventory", href: "/pharmacy", icon: PackageSearch },
-    { label: "Receive Stock", href: "/pharmacy/stock", icon: PackageOpen },
     { label: "Prescriptions", href: "/pharmacy/prescriptions", icon: Pill },
   ],
   admin: [
