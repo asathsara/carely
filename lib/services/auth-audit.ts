@@ -1,6 +1,6 @@
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { account, session, user, verification } from "@/lib/db/schema/auth";
 import type { DbTransaction } from "@/lib/db/types";
@@ -33,6 +33,21 @@ export const auditedAuthAdapter: AdapterFactory = (options) => {
     }): Promise<R> => {
       if (input.model !== "session") return adapter.create<T, R>(input);
       const insert = async (transaction: DbTransaction) => {
+        const { userId } = input.data as { userId?: unknown };
+        if (typeof userId === "string") {
+          // Serialize patient sign-in with status changes before inserting the session.
+          const [patientAccount] = await transaction
+            .select({ banned: user.banned })
+            .from(user)
+            .where(and(eq(user.id, userId), eq(user.role, "patient")))
+            .for("share");
+          if (patientAccount?.banned) {
+            throw new APIError("FORBIDDEN", {
+              message: "Your account is unavailable.",
+              code: "BANNED_USER",
+            });
+          }
+        }
         const row = await drizzleAdapter(
           transaction,
           config
