@@ -11,8 +11,7 @@ export class AuthError extends Error {
   }
 }
 
-export type AuthSession = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
-export type AuthUser = AuthSession["user"];
+type AuthSession = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
 
 export async function requireAuth(requestHeaders?: Headers): Promise<AuthSession> {
   const session = await auth.api.getSession({

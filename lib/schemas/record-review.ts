@@ -5,7 +5,7 @@ export const doctorPatientHistoryParamsSchema = z
   .object({ patientId: z.uuid() })
   .strict();
 
-export type ReviewNote = { id: string; content: string; createdAt: string };
+type ReviewNote = { id: string; content: string; createdAt: string };
 export type DoctorVisitReview = {
   encounterId: string;
   queueEntryId: string;
@@ -15,7 +15,7 @@ export type DoctorVisitReview = {
 };
 export type DoctorVisitResponse = { visit: DoctorVisitReview };
 
-export type DoctorPatientSummary = { id: string; fullName: string; patientNo: string };
+type DoctorPatientSummary = { id: string; fullName: string; patientNo: string };
 
 export type PatientHistoryEncounter = {
   id: string;

@@ -212,13 +212,7 @@ export function BookingBrowser({
             </p>
           )}
         </div>
-        {doctor && (
-          <AppointmentBooking
-            key={doctor.id}
-            doctor={doctor}
-            visitReasonId={browseReasonId || undefined}
-          />
-        )}
+        {doctor && <AppointmentBooking key={doctor.id} doctor={doctor} />}
       </Card>
     </div>
   );

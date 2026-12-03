@@ -30,9 +30,13 @@ export async function PATCH(
     });
     return NextResponse.json({ reason });
   } catch (error) {
-    if (error instanceof ServiceError && error.code === "SPECIALTY_NOT_FOUND") {
+    if (
+      error instanceof ServiceError &&
+      (error.code === "VISIT_REASON_NAME_TAKEN" || error.code === "SPECIALTY_NOT_FOUND")
+    ) {
+      const field = error.code === "VISIT_REASON_NAME_TAKEN" ? "name" : "specialtyId";
       return NextResponse.json(
-        { error: error.message, details: { specialtyId: [error.message] } },
+        { error: error.message, details: { [field]: [error.message] } },
         { status: error.statusCode }
       );
     }

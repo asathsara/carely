@@ -5,9 +5,7 @@ import { cn } from "@/lib/utils";
 
 const Popover = PopoverPrimitive.Root;
 const PopoverTrigger = PopoverPrimitive.Trigger;
-const PopoverClose = PopoverPrimitive.Close;
 const PopoverTitle = PopoverPrimitive.Title;
-const PopoverDescription = PopoverPrimitive.Description;
 
 function PopoverContent({
   className,
@@ -43,11 +41,4 @@ function PopoverContent({
   );
 }
 
-export {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-  PopoverClose,
-  PopoverTitle,
-  PopoverDescription,
-};
+export { Popover, PopoverTrigger, PopoverContent, PopoverTitle };

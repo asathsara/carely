@@ -172,7 +172,7 @@ export const transitionQueueEntry: TransitionQueueEntry = async (input, tx) => {
   return tx ? run(tx) : db.transaction(run);
 };
 
-export type StaffQueueEntry = {
+type StaffQueueEntry = {
   id: string;
   status: QueueEntry["status"];
   checkedInAt: Date;

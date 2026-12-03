@@ -21,7 +21,7 @@ const status = z.enum([
   "dispensed",
 ]);
 // Only structural metadata is accepted. Never accept free text or patient values.
-export const auditMetadataSchema = z
+const auditMetadataSchema = z
   .object({
     changedFields: z
       .array(

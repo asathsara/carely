@@ -30,7 +30,7 @@ const globalForDb = globalThis as unknown as {
   conn: postgres.Sql | undefined;
 };
 
-export const conn =
+const conn =
   globalForDb.conn ??
   postgres(activeConnectionString, {
     prepare: false,
@@ -63,25 +63,3 @@ export const db = drizzle(conn, {
     ...dispenseRecordSchema,
   },
 });
-
-export {
-  appointmentSchema,
-  authSchema,
-  availabilitySchema,
-  doctorSchema,
-  patientSchema,
-  settingsSchema,
-  specialtySchema,
-  visitReasonSchema,
-  queueSchema,
-  encounterSchema,
-  vitalsSchema,
-  preliminaryNoteSchema,
-  clinicalNoteSchema,
-  medicineSchema,
-  prescriptionSchema,
-  prescriptionItemSchema,
-  auditSchema,
-  stockBatchSchema,
-  dispenseRecordSchema,
-};

@@ -11,8 +11,8 @@ export default function MedicineInventoryPage() {
   return (
     <>
       <PageTitle
-        title="Medicine inventory"
-        description="Manage the medicine catalogue and available stock."
+        title="Inventory"
+        description="Available quantities exclude expired batches."
       />
       <Suspense fallback={<LoadingRows label="Loading medicine inventory…" />}>
         <MedicineInventory />

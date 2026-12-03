@@ -1,5 +1,16 @@
 "use client";
+import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -38,9 +49,12 @@ export function PrescriptionReader() {
   >(null);
   const [data, setData] = useState<PharmacistPrescriptionView | null>(null);
   const [message, setMessage] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [action, setAction] = useState<"search" | "review" | "dispense" | null>(null);
   const busy = useRef(false);
   const detail = useRef<HTMLDivElement>(null);
+  const dispenseTrigger = useRef<HTMLButtonElement>(null);
+  const cancelDispense = useRef<HTMLButtonElement>(null);
   const pending = action !== null;
   const selectedId = data?.id;
 
@@ -100,12 +114,6 @@ export function PrescriptionReader() {
 
   async function dispense() {
     if (!data || busy.current || data.dispensing.status !== "ready") return;
-    if (
-      !window.confirm(
-        `Dispense this prescription for ${data.patientName} (${data.patientNo})?`
-      )
-    )
-      return;
 
     busy.current = true;
     setMessage("");
@@ -126,6 +134,7 @@ export function PrescriptionReader() {
     } finally {
       busy.current = false;
       setAction(null);
+      setConfirmOpen(false);
     }
     setData(updated);
     if (updated) {
@@ -145,8 +154,15 @@ export function PrescriptionReader() {
     <>
       <form
         onSubmit={submitSearch}
-        className="flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-end"
+        className="bg-card flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-end"
       >
+        <Image
+          src="/images/prescription.svg"
+          alt=""
+          width={38}
+          height={52}
+          className="mr-1 hidden shrink-0 self-center sm:block"
+        />
         <div className="min-w-0 flex-1">
           <Input
             id="prescription-lookup"
@@ -154,7 +170,7 @@ export function PrescriptionReader() {
             showLabel
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Enter a name or PAT number"
+            placeholder="e.g. PAT-000012"
             controlSize="compact"
             disabled={pending}
             maxLength={120}
@@ -239,7 +255,7 @@ export function PrescriptionReader() {
             <div
               ref={detail}
               tabIndex={-1}
-              className="scroll-mt-4 rounded-xl focus-visible:outline-none"
+              className="focus-visible:outline-ring scroll-mt-4 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <Panel title={data.patientName} action={<Badge>{data.patientNo}</Badge>}>
                 <p className="text-muted-foreground mb-4 text-sm">
@@ -258,15 +274,52 @@ export function PrescriptionReader() {
                       Short on {data.dispensing.shortMedicines.join(", ")}.
                     </p>
                   )}
-                  {data.dispensing.status !== "dispensed" && (
-                    <Button
-                      type="button"
-                      onClick={dispense}
-                      disabled={pending || data.dispensing.status !== "ready"}
+                  <AlertDialog
+                    open={confirmOpen}
+                    onOpenChange={(open) => {
+                      if (!busy.current) setConfirmOpen(open);
+                    }}
+                  >
+                    {data.dispensing.status !== "dispensed" && (
+                      <AlertDialogTrigger
+                        ref={dispenseTrigger}
+                        render={<Button />}
+                        disabled={pending || data.dispensing.status !== "ready"}
+                      >
+                        Dispense prescription
+                      </AlertDialogTrigger>
+                    )}
+                    <AlertDialogContent
+                      initialFocus={cancelDispense}
+                      finalFocus={() => {
+                        const trigger = dispenseTrigger.current;
+                        return trigger && !trigger.disabled ? trigger : detail.current;
+                      }}
                     >
-                      {action === "dispense" ? "Dispensing…" : "Dispense prescription"}
-                    </Button>
-                  )}
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Confirm dispensing</AlertDialogTitle>
+                        <AlertDialogDescription className="wrap-anywhere">
+                          Dispense this prescription for{" "}
+                          <strong>{data.patientName}</strong> ({data.patientNo})? This
+                          will deduct the medicines from stock.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel ref={cancelDispense} disabled={pending}>
+                          Cancel
+                        </AlertDialogCancel>
+                        <Button
+                          type="button"
+                          aria-disabled={pending}
+                          onClick={() => void dispense()}
+                        >
+                          {action === "dispense"
+                            ? "Dispensing…"
+                            : "Dispense prescription"}
+                        </Button>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
               </Panel>
             </div>

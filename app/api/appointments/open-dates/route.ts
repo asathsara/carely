@@ -17,6 +17,9 @@ export async function GET(request: Request) {
     }
 
     const params = new URL(request.url).searchParams;
+    if (session.user.role === "admin" && params.has("patientId")) {
+      throw new AuthError("Admins can only request general booking availability.", 403);
+    }
     const doctorIds = params.getAll("doctorId");
     const patientIds = params.getAll("patientId");
     const input = openDatesQuerySchema.safeParse({

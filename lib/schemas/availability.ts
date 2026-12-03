@@ -5,7 +5,7 @@ const clinicTimeSchema = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a valid time in HH:MM format");
 
-export const availabilitySessionSchema = z
+const availabilitySessionSchema = z
   .object({
     dayOfWeek: z.number().int().min(0).max(6),
     sessionNo: z.number().int().min(0).max(32767).optional(),
@@ -67,8 +67,6 @@ export const saveAvailabilitySchema = z
       }
     }
   });
-
-export type AvailabilitySessionInput = z.infer<typeof availabilitySessionSchema>;
 export type SaveAvailabilityInput = z.infer<typeof saveAvailabilitySchema>;
 
 export interface AvailabilityResponse {
