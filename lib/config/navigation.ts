@@ -17,7 +17,7 @@ import {
   Users,
 } from "lucide-react";
 
-export type NavItem = { href: string; icon: LucideIcon; label: string };
+type NavItem = { href: string; icon: LucideIcon; label: string };
 
 export const roleNavigation = {
   patient: [

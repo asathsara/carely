@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { hospitalSettings } from "@/lib/db/schema/settings";
 import { env } from "@/lib/env";
 
-export const mailer = nodemailer.createTransport({
+const mailer = nodemailer.createTransport({
   host: env.SMTP_HOST,
   port: env.SMTP_PORT,
   secure: env.SMTP_SECURE,
@@ -109,7 +109,7 @@ async function getStaffInviteEmailTemplates() {
   return { html, txt };
 }
 
-export async function getHospitalName(): Promise<string> {
+async function getHospitalName(): Promise<string> {
   const fallback = env.HOSPITAL_NAME || "Carely Hospital";
   try {
     const settings = await db
@@ -146,7 +146,7 @@ function renderTemplate(
   });
 }
 
-export interface SendVerificationOTPParams {
+interface SendVerificationOTPParams {
   to: string;
   otp: string;
   expiryMinutes?: number;
@@ -203,7 +203,7 @@ export async function sendPasswordResetOTP({
 }
 
 
-export interface SendStaffInviteParams {
+interface SendStaffInviteParams {
   to: string;
   name: string;
   role: string;

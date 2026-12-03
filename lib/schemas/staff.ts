@@ -32,8 +32,6 @@ export const updateStaffStatusSchema = z
   })
   .strict();
 
-export type UpdateStaffStatusInput = z.infer<typeof updateStaffStatusSchema>;
-
 export interface StaffListItem {
   id: string;
   name: string;

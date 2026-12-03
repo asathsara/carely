@@ -53,7 +53,7 @@ const additionalMeasurementsSchema = z.preprocess(
 );
 
 // Input limits for the prototype, not normal ranges or clinical recommendations.
-export const intakeVitalsSchema = z
+const intakeVitalsSchema = z
   .object({
     bpSystolic: z.number().int().min(20).max(300).nullable().optional(),
     bpDiastolic: z.number().int().min(10).max(200).nullable().optional(),

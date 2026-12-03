@@ -22,7 +22,7 @@ export const bookAppointmentSchema = z.object({
     .optional(),
 });
 
-export type BookAppointmentInput = z.infer<typeof bookAppointmentSchema>;
+type BookAppointmentInput = z.infer<typeof bookAppointmentSchema>;
 
 export const openDatesQuerySchema = bookAppointmentSchema
   .pick({ doctorId: true, patientId: true })
@@ -34,7 +34,7 @@ export const cancelAppointmentSchema = z.object({
   appointmentId: z.uuid("Invalid appointment ID"),
 });
 
-export interface BookAppointmentActor {
+interface BookAppointmentActor {
   userId: string;
   role: "patient" | "receptionist" | "admin" | "doctor" | "nurse" | "pharmacist" | string;
 }

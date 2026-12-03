@@ -1,7 +1,9 @@
 import { handleAvailability } from "@/lib/api/availability";
 
-function availability(request: Request) {
+export function GET(request: Request) {
   return handleAvailability(request, { role: "doctor" });
 }
 
-export { availability as GET, availability as POST };
+export function POST(request: Request) {
+  return handleAvailability(request, { role: "doctor" });
+}

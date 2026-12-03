@@ -25,10 +25,6 @@ export const receiveStockBatchSchema = z
     quantity: z.number().int().min(0).max(2147483647),
   })
   .strict();
-
-export type CreateMedicineInput = z.input<typeof createMedicineSchema>;
-export type UpdateMedicineInput = z.infer<typeof updateMedicineSchema>;
-export type ReceiveStockBatchInput = z.infer<typeof receiveStockBatchSchema>;
 export type MedicineDetails = z.output<typeof createMedicineSchema> & { id: string };
 export type MedicineStockView = MedicineDetails & {
   quantityOnHand: number;

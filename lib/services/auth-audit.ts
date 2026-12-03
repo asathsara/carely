@@ -64,7 +64,7 @@ export const auditedAuthAdapter: AdapterFactory = (options) => {
   return adapterFor(db);
 };
 
-export async function auditSignOut(token: string) {
+async function auditSignOut(token: string) {
   await db.transaction(async (tx) => {
     const [current] = await tx
       .select({ id: session.id, userId: session.userId })
