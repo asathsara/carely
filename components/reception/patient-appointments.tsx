@@ -69,10 +69,12 @@ function AppointmentTable({
 
 export function PatientAppointments({
   patientNo,
+  lookupUrl = "/api/reception/patients/appointments",
   refreshKey,
   onCancelled,
 }: {
   patientNo: string;
+  lookupUrl?: string;
   refreshKey?: string;
   onCancelled?: (id: string) => void;
 }) {
@@ -86,7 +88,7 @@ export function PatientAppointments({
     async function loadAppointments() {
       try {
         const response = await fetch(
-          `/api/reception/patients/appointments?${new URLSearchParams({ patientNo })}`,
+          `${lookupUrl}?${new URLSearchParams({ patientNo })}`,
           {
             cache: "no-store",
             signal: controller.signal,
@@ -108,7 +110,7 @@ export function PatientAppointments({
     }
     void loadAppointments();
     return () => controller.abort();
-  }, [patientNo, refreshKey, attempt]);
+  }, [patientNo, lookupUrl, refreshKey, attempt]);
 
   function appointmentCancelled(appointment: ReceptionAppointment) {
     setNotice(`Appointment #${appointment.appointmentNo} cancelled.`);
@@ -183,7 +185,7 @@ export function PatientAppointments({
   );
 }
 
-export function PatientAppointmentLookup() {
+export function PatientAppointmentLookup({ lookupUrl }: { lookupUrl?: string }) {
   const inputId = useId();
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<{ patientNo: string; version: number } | null>(
@@ -226,7 +228,11 @@ export function PatientAppointmentLookup() {
       )}
       {search && (
         <div className="mt-4">
-          <PatientAppointments key={search.version} patientNo={search.patientNo} />
+          <PatientAppointments
+            key={search.version}
+            patientNo={search.patientNo}
+            lookupUrl={lookupUrl}
+          />
         </div>
       )}
     </Panel>

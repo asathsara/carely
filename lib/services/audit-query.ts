@@ -7,7 +7,7 @@ const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
 const COLOMBO_OFFSET = "+05:30";
 
-export type AuditQueryInput = {
+type AuditQueryInput = {
   user?: string | null;
   action?: string | null;
   from?: string | null;
@@ -17,6 +17,8 @@ export type AuditQueryInput = {
 };
 
 export class AuditQueryError extends Error {
+  // Read by the admin audit route after narrowing the caught error.
+  // fallow-ignore-next-line unused-class-member
   readonly statusCode = 400;
 
   constructor(message: string) {

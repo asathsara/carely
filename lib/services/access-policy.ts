@@ -14,7 +14,7 @@ import { ServiceError } from "./service-error";
 // Construct from the server session; never accept an actor from a request body.
 export type Actor = { userId: string; role: string };
 
-export async function isActiveActor(actor: Actor, executor: DbExecutor = db) {
+async function isActiveActor(actor: Actor, executor: DbExecutor = db) {
   if (!actor?.userId || !actor.role) return false;
   const [record] = await executor
     .select({ role: user.role, banned: user.banned })
@@ -83,7 +83,7 @@ export function doctorCareRelationship(doctorId: string, executor: DbExecutor = 
   return or(exists(booking), exists(visit));
 }
 
-export async function canViewClinical(
+async function canViewClinical(
   actor: Actor,
   patientId: string,
   executor: DbExecutor = db

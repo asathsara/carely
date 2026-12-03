@@ -78,7 +78,7 @@ export const pharmacyPrescriptionSearchSchema = z.object({
   page: z.coerce.number().int().min(1).max(10000).default(1),
 });
 
-export type PharmacyPrescriptionMatch = {
+type PharmacyPrescriptionMatch = {
   id: string;
   patientName: string;
   patientNo: string;

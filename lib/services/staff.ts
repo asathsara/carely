@@ -3,7 +3,7 @@ import { recordAudit } from "@/lib/services/audit";
 import { staffActions } from "@/lib/audit/actions/staff";
 import { randomBytes } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
-import { asc, count, desc, eq, inArray } from "drizzle-orm";
+import { count, desc, eq, inArray } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { account, session, user } from "@/lib/db/schema/auth";
@@ -347,17 +347,6 @@ export async function toggleStaffStatus(
     }
   });
   return { success: true, active };
-}
-
-// Lists all available medical specialties for doctor provisioning.
-export async function listSpecialties() {
-  return db
-    .select({
-      id: specialty.id,
-      name: specialty.name,
-    })
-    .from(specialty)
-    .orderBy(asc(specialty.name));
 }
 
 // Preserve doctor rows and historical authorship when changing roles. The doctor

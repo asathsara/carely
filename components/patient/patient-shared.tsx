@@ -31,7 +31,7 @@ export function StatusBadge({
   );
 }
 
-export function InitialAvatar({
+function InitialAvatar({
   children,
   large = false,
 }: {

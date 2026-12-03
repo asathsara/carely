@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-
 export const appEnvSchema = z.object({
   DATABASE_URL: z.string().url("DATABASE_URL must be a valid PostgreSQL connection URL"),
   BETTER_AUTH_SECRET: z
@@ -65,5 +64,3 @@ export const seedAdminEnvSchema = appEnvSchema
       adminEmails: [...new Set(emails)],
     };
   });
-
-export type SeedAdminEnv = z.infer<typeof seedAdminEnvSchema>;

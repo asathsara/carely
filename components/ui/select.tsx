@@ -1,11 +1,8 @@
-import * as React from "react";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const Select = SelectPrimitive.Root;
-
-const SelectGroup = SelectPrimitive.Group;
 
 const SelectValue = SelectPrimitive.Value;
 
@@ -104,12 +101,4 @@ function SelectField({ id, label, placeholder, items, ...props }: SelectFieldPro
   );
 }
 
-export {
-  Select,
-  SelectGroup,
-  SelectValue,
-  SelectTrigger,
-  SelectContent,
-  SelectItem,
-  SelectField,
-};
+export { Select, SelectValue, SelectTrigger, SelectContent, SelectItem, SelectField };

@@ -11,13 +11,23 @@ import { assertActiveActor, type Actor } from "./access-policy";
 import { queryAuditLog } from "./audit-query";
 import { ServiceError } from "./service-error";
 
+function portalSignups(date: string, period: "week" | "month") {
+  // Better Auth writes Dates through Drizzle, which stores their UTC clock time.
+  const start = sql`date_trunc(${period}, ${date}::timestamp)`;
+  const end = sql`${start} + ${`1 ${period}`}::interval`;
+  return sql<number>`count(*) filter (where
+    ${user.createdAt} >= (${start} at time zone 'Asia/Colombo') at time zone 'UTC'
+    and ${user.createdAt} < ((${end}) at time zone 'Asia/Colombo') at time zone 'UTC'
+  )`.mapWith(Number);
+}
+
 export async function getAdminOverview(actor: Actor) {
   if (actor.role !== "admin") throw new ServiceError("Forbidden.", 403, "FORBIDDEN");
   await assertActiveActor(actor);
   const date = colomboNow().date;
   const dayOfWeek = new Date(`${date}T00:00:00Z`).getUTCDay();
   const activeAccount = sql`coalesce(${user.banned}, false) = false`;
-  const [[staff], [doctors], [queues], { entries }] = await Promise.all([
+  const [[staff], [doctors], [queues], [accounts], { entries }] = await Promise.all([
     db
       .select({ total: count() })
       .from(user)
@@ -47,12 +57,25 @@ export async function getAdminOverview(actor: Actor) {
           ne(queueEntry.status, "completed")
         )
       ),
+    db
+      .select({
+        total: count(),
+        thisWeek: portalSignups(date, "week"),
+        thisMonth: portalSignups(date, "month"),
+        unverified:
+          sql<number>`count(*) filter (where ${user.emailVerified} = false)`.mapWith(
+            Number
+          ),
+      })
+      .from(user)
+      .where(eq(user.role, "patient")),
     queryAuditLog({ pageSize: "5" }),
   ]);
   return {
     staffCount: staff.total,
     scheduledDoctors: doctors.total,
     openQueues: queues.total,
+    patientAccounts: accounts,
     entries,
   };
 }
