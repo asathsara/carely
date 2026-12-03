@@ -52,6 +52,7 @@ export const roleNavigation = {
   admin: [
     { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
     { label: "Appointments", href: "/admin/appointments", icon: CalendarDays },
+    { label: "Patient Accounts", href: "/admin/patient-accounts", icon: UserRound },
     { label: "Staff Management", href: "/admin/staff", icon: Users },
     { label: "Specialties", href: "/admin/specialties", icon: Stethoscope },
     { label: "System Settings", href: "/admin/settings", icon: Settings },

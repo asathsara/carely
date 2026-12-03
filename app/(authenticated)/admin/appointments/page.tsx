@@ -12,7 +12,7 @@ export default function AdminAppointmentsPage() {
         title="Appointments"
         description="Look up a patient’s appointments and cancel eligible bookings."
       />
-      <PatientAppointmentLookup />
+      <PatientAppointmentLookup lookupUrl="/api/admin/appointments" />
     </>
   );
 }

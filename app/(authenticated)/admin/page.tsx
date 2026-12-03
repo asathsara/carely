@@ -19,10 +19,8 @@ const activityTime = new Intl.DateTimeFormat("en-LK", {
 
 async function AdminOverview() {
   const { user } = await requireRole("admin");
-  const { staffCount, scheduledDoctors, openQueues, entries } = await getAdminOverview({
-    userId: user.id,
-    role: user.role,
-  });
+  const { staffCount, scheduledDoctors, openQueues, patientAccounts, entries } =
+    await getAdminOverview({ userId: user.id, role: user.role });
   return (
     <>
       <StatCards
@@ -36,6 +34,26 @@ async function AdminOverview() {
           { label: "Open queues", value: String(openQueues), tone: "sky" },
         ]}
       />
+      <section aria-labelledby="patient-portal-accounts">
+        <h2 id="patient-portal-accounts" className="mb-3 text-lg font-semibold">
+          Patient portal accounts
+        </h2>
+        <StatCards
+          metrics={[
+            {
+              label: "Total registered patient accounts",
+              value: String(patientAccounts.total),
+            },
+            { label: "Sign-ups this week", value: String(patientAccounts.thisWeek) },
+            { label: "Sign-ups this month", value: String(patientAccounts.thisMonth) },
+            {
+              label: "Unverified emails",
+              value: String(patientAccounts.unverified),
+              tone: "amber",
+            },
+          ]}
+        />
+      </section>
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <Panel title="Recent activity" className="min-w-0 lg:col-span-2">
           <div className="space-y-3">
