@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -14,12 +14,14 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { StatCards } from "@/components/workspace/workspace-ui";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
+import { cn } from "@/lib/utils";
 import { MedicineForm } from "./medicine-form";
 import { StockBadge } from "./stock-badge";
 import { useMedicineCatalogue } from "./pharmacy-api";
 import type { MedicineStockView } from "@/lib/schemas/pharmacy";
+
+const quantityFormat = new Intl.NumberFormat("en-GB");
 
 export function MedicineInventory() {
   const { data, loading, error, refresh } = useMedicineCatalogue();
@@ -28,6 +30,24 @@ export function MedicineInventory() {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const medicines = data?.medicines ?? [];
+  const activeMedicines = medicines.filter((medicine) => medicine.isActive);
+  const outOfStock = activeMedicines.filter(
+    (medicine) => medicine.quantityOnHand === 0
+  ).length;
+  const summary = [
+    { label: "Total medicines", count: medicines.length, detail: "Active and inactive" },
+    {
+      label: "Active medicines",
+      count: activeMedicines.length,
+      detail: "Selectable on new prescriptions",
+    },
+    {
+      label: "Out of stock",
+      count: outOfStock,
+      detail: "Active medicines with zero available",
+      needsAttention: outOfStock > 0,
+    },
+  ];
   const filtered = medicines.filter((item) =>
     `${item.name} ${item.form} ${item.strength} ${item.id}`
       .toLowerCase()
@@ -45,28 +65,28 @@ export function MedicineInventory() {
         </p>
       )}
       {data && (
-        <StatCards
-          metrics={[
-            {
-              label: "Catalogue medicines",
-              value: String(medicines.length),
-              tone: "blue",
-            },
-            {
-              label: "Active medicines",
-              value: String(medicines.filter((item) => item.isActive).length),
-              tone: "sky",
-            },
-            {
-              label: "Active medicines out of stock",
-              value: String(
-                medicines.filter((item) => item.isActive && item.quantityOnHand === 0)
-                  .length
-              ),
-              tone: "red",
-            },
-          ]}
-        />
+        <dl
+          aria-label="Inventory summary"
+          className="mb-6 grid gap-3 min-[480px]:grid-cols-3"
+        >
+          {summary.map(({ label, count, detail, needsAttention }) => (
+            <div
+              key={label}
+              className="bg-card grid grid-cols-[1fr_auto] items-start gap-x-3 rounded-xl border p-3 min-[480px]:grid-cols-1 min-[480px]:grid-rows-[auto_auto_1fr] sm:p-4"
+            >
+              <dt className="text-sm font-semibold">{label}</dt>
+              <dd
+                className={cn(
+                  "row-span-2 text-xl font-semibold tabular-nums min-[480px]:row-span-1 min-[480px]:mt-2 sm:text-2xl",
+                  needsAttention && "text-destructive"
+                )}
+              >
+                {quantityFormat.format(count)}
+              </dd>
+              <dd className="text-muted-foreground text-xs min-[480px]:mt-1">{detail}</dd>
+            </div>
+          ))}
+        </dl>
       )}
       {message && (
         <p role="status" className="text-primary mb-4 text-sm">
@@ -79,9 +99,9 @@ export function MedicineInventory() {
             <div className="min-w-0 flex-1">
               <Input
                 id="inventory-search"
-                label="Search medicine"
+                label="Search medicines"
                 showLabel
-                placeholder="Search name, form, strength or ID"
+                placeholder="Name, form or strength"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 controlSize="compact"
@@ -94,9 +114,6 @@ export function MedicineInventory() {
               Refresh
             </Button>
           </div>
-          <p className="text-muted-foreground mb-4 text-sm">
-            Available quantity excludes expired batches. Receive stock to add a new batch.
-          </p>
           {loading && (
             <LoadingRows
               label="Loading medicine inventory…"
@@ -107,37 +124,43 @@ export function MedicineInventory() {
             {filtered.map((medicine) => (
               <article
                 key={medicine.id}
-                className="bg-carely-surface flex flex-wrap items-center justify-between gap-4 rounded-xl p-4"
+                className="bg-carely-surface grid grid-cols-[minmax(0,1fr)_minmax(6rem,30%)] items-start gap-x-4 gap-y-3 rounded-xl p-4 lg:grid-cols-[minmax(0,1fr)_8rem_11rem] lg:gap-x-5"
               >
-                <div className="min-w-0">
-                  <h2 className="text-sm font-semibold">{medicine.name}</h2>
-                  <p className="text-muted-foreground text-sm">
+                <div className="min-w-0 space-y-1">
+                  <h2 className="text-sm font-semibold wrap-anywhere">{medicine.name}</h2>
+                  <p className="text-muted-foreground text-sm wrap-anywhere">
                     {medicine.form} · {medicine.strength}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs break-all">
-                    {medicine.id}
-                  </p>
-                </div>
-                <div className="space-y-1 text-sm">
-                  <p>
-                    Available: <strong>{medicine.quantityOnHand}</strong>
-                  </p>
-                  <p className="text-muted-foreground">
-                    Next expiry: {medicine.nextExpiryDate ?? "No available batches"}
                   </p>
                   <StockBadge medicine={medicine} />
                 </div>
-                <div className="flex gap-3">
+                <dl className="text-right text-sm">
+                  <dt className="text-muted-foreground text-xs">Available</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {quantityFormat.format(medicine.quantityOnHand)}
+                  </dd>
+                  {medicine.nextExpiryDate && (
+                    <>
+                      <dt className="text-muted-foreground mt-1 text-xs">Next expiry</dt>
+                      <dd className="text-xs tabular-nums">
+                        <time dateTime={medicine.nextExpiryDate}>
+                          {medicine.nextExpiryDate}
+                        </time>
+                      </dd>
+                    </>
+                  )}
+                </dl>
+                <div className="col-span-2 flex flex-wrap justify-end gap-2 lg:col-span-1 lg:self-center">
                   <DialogTrigger
                     render={<Button variant="outline" size="sm" />}
-                    aria-label={`Edit ${medicine.name}`}
+                    aria-label={`Edit ${medicine.name} ${medicine.strength} ${medicine.form}`}
                     onClick={() => setSelected(medicine)}
                   >
                     Edit
                   </DialogTrigger>
                   <Link
                     href={`/pharmacy/stock?medicine=${medicine.id}`}
-                    className="text-primary self-center text-sm font-semibold underline"
+                    aria-label={`Stock batches for ${medicine.name} ${medicine.strength} ${medicine.form}`}
+                    className={buttonVariants({ variant: "secondary", size: "sm" })}
                   >
                     Stock batches
                   </Link>
@@ -177,7 +200,7 @@ export function MedicineInventory() {
           <DialogHeader>
             <DialogTitle>{selected ? "Edit medicine" : "Add medicine"}</DialogTitle>
             <DialogDescription>
-              Save the catalogue details. Stock is received separately in batches.
+              Use the name, form and strength shown on the package.
             </DialogDescription>
           </DialogHeader>
           <MedicineForm

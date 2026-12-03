@@ -38,8 +38,11 @@ function NavLinks({
       {items.map((item) => {
         const Icon = item.icon;
         const isWorkspaceRoot = item.href === `/${role}`;
+        const isInventoryDetail =
+          item.href === "/pharmacy" && pathname === "/pharmacy/stock";
         const active =
           pathname === item.href ||
+          isInventoryDetail ||
           (!isWorkspaceRoot && pathname.startsWith(`${item.href}/`));
         return (
           <Link
@@ -51,7 +54,7 @@ function NavLinks({
               onSelection?.();
               navigate(item.href);
             }}
-            aria-current={active ? "page" : undefined}
+            aria-current={isInventoryDetail ? "location" : active ? "page" : undefined}
             className={cn(
               "flex items-center gap-3 px-3 py-2.5 text-sm font-medium",
               focusOutline,

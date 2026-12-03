@@ -13,6 +13,7 @@ import {
 import { BookingCalendar, capacityLabel } from "@/components/patient/booking-calendar";
 import { FactCard } from "@/components/patient/patient-shared";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SelectField } from "@/components/ui/select";
 import { LoadingSkeleton } from "@/components/workspace/loading-skeleton";
 import { formatPatientDate, formatSession } from "@/lib/patient-appointments";
 import type {
@@ -21,16 +22,11 @@ import type {
   PatientDoctorOption,
 } from "@/lib/schemas/booking";
 
-export function AppointmentBooking({
-  doctor,
-  visitReasonId,
-}: {
-  doctor: PatientDoctorOption;
-  visitReasonId: string;
-}) {
+export function AppointmentBooking({ doctor }: { doctor: PatientDoctorOption }) {
   const router = useRouter();
   const [availability, setAvailability] = useState<OpenDatesResponse | null>(null);
   const [date, setDate] = useState("");
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
@@ -38,7 +34,14 @@ export function AppointmentBooking({
   const [pending, setPending] = useState(false);
   const [revision, setRevision] = useState(0);
   const submitting = useRef(false);
-  const chosen = availability?.dates.find((entry) => entry.date === date);
+  const sessions = availability?.dates.filter((entry) => entry.date === date) ?? [];
+  const chosen =
+    sessions.length === 1
+      ? sessions[0]
+      : sessions.find((entry) => entry.sessionId === sessionId);
+  const hasBookedDate = availability?.unavailableDates.some(
+    (entry) => entry.status === "already_booked"
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,11 +84,18 @@ export function AppointmentBooking({
       const response = await fetch("/api/patient/appointments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ doctorId: doctor.id, date: chosen.date, visitReasonId }),
+        body: JSON.stringify({
+          doctorId: doctor.id,
+          date: chosen.date,
+          sessionId: chosen.sessionId,
+          expectedSession: { startTime: chosen.startTime, endTime: chosen.endTime },
+        }),
       });
       const result: BookAppointmentResult = await response.json();
       if (!response.ok || !result.success || !result.appointment) {
         setError(result.error ?? "Unable to book. Please try again.");
+        setOpen(false);
+        setSessionId(null);
         refreshDates();
         return;
       }
@@ -125,7 +135,7 @@ export function AppointmentBooking({
       )}
       {availability && (
         <fieldset disabled={loading || !!loadError} className="min-w-0 space-y-3">
-          <legend className="mb-2 text-sm font-semibold">Choose a clinic date</legend>
+          <legend className="mb-2 text-sm font-semibold">Clinic date</legend>
           <p className="text-muted-foreground text-sm">
             Booking is open for the next 14 days, including today.
           </p>
@@ -134,9 +144,28 @@ export function AppointmentBooking({
             selectedDate={date}
             onSelect={(selectedDate) => {
               setDate(selectedDate);
+              setSessionId(null);
               setError("");
             }}
           />
+          {sessions.length > 1 && (
+            <div className="max-w-md">
+              <SelectField
+                id="clinic-session"
+                label="Clinic time"
+                placeholder="Select a time"
+                value={chosen?.sessionId ?? null}
+                onValueChange={(value) => {
+                  setSessionId(value);
+                  setError("");
+                }}
+                items={sessions.map((session) => ({
+                  value: session.sessionId,
+                  label: `${formatSession(session.startTime, session.endTime)} · ${capacityLabel(session.availableCount)}`,
+                }))}
+              />
+            </div>
+          )}
           <div role="status" aria-atomic="true">
             {chosen && (
               <div className="bg-carely-surface max-w-md rounded-lg border p-3 text-sm">
@@ -150,8 +179,9 @@ export function AppointmentBooking({
           </div>
           {!availability.dates.length && (
             <p className="text-muted-foreground text-sm">
-              No sessions are open in the next 14 days. Try another doctor or contact
-              reception.
+              {hasBookedDate
+                ? "You already have a booking with this doctor. No other sessions are available in the next 14 days."
+                : "No sessions are open in the next 14 days. Try another doctor or contact reception."}
             </p>
           )}
         </fieldset>
@@ -165,8 +195,8 @@ export function AppointmentBooking({
         {loading && availability ? "Refreshing dates…" : "Refresh dates"}
       </Button>
       <p className="text-muted-foreground text-sm">
-        Appointments are ordered by number within the clinic session. A number does not
-        reserve an exact consultation time.
+        Keep your appointment number for check-in. Consultation times can vary within the
+        session.
       </p>
       {doctor.consultationFee && (
         <FactCard label="Consultation fee (LKR)" value={doctor.consultationFee} />
@@ -181,7 +211,7 @@ export function AppointmentBooking({
         disabled={!chosen || loading || !!loadError || pending}
         onClick={() => setOpen(true)}
       >
-        Review appointment
+        Review booking
       </Button>
       <Dialog
         open={open}
@@ -191,10 +221,10 @@ export function AppointmentBooking({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirm appointment</DialogTitle>
+            <DialogTitle>3. Confirm booking</DialogTitle>
             <DialogDescription>
-              Review the clinic date. Your appointment number is assigned when the booking
-              is saved.
+              Review the clinic date and session. Your appointment number is assigned when
+              the booking is saved.
             </DialogDescription>
           </DialogHeader>
           <FactCard label="Doctor" value={doctor.name} />
@@ -214,13 +244,13 @@ export function AppointmentBooking({
           )}
           <DialogFooter>
             <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
-              Go back
+              Back to date and time
             </Button>
             <Button
               disabled={pending || loading || !chosen || !!loadError}
               onClick={confirm}
             >
-              {pending ? "Booking..." : "Book appointment"}
+              {pending ? "Booking…" : "Confirm booking"}
             </Button>
           </DialogFooter>
         </DialogContent>

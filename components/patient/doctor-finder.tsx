@@ -1,8 +1,8 @@
 "use client";
+import Image from "next/image";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { InitialAvatar } from "@/components/patient/patient-shared";
 import type { PatientDoctorOption } from "@/lib/schemas/booking";
 import { cn } from "@/lib/utils";
 
@@ -56,41 +56,54 @@ export function DoctorFinder({
           ))}
         </div>
       )}
-      <section className="space-y-3" aria-live="polite">
-        <h2 className="font-semibold">Doctors ({visible.length})</h2>
-        {visible.map((doctor) => (
-          <article
-            key={doctor.id}
-            className={cn(
-              "flex flex-wrap items-center gap-4 rounded-xl border p-4",
-              selectedId === doctor.id && "border-primary bg-carely-surface"
-            )}
-          >
-            <InitialAvatar>
-              {doctor.name
-                .split(" ")
-                .filter(Boolean)
-                .map((part) => part[0])
-                .join("")
-                .slice(0, 2)}
-            </InitialAvatar>
-            <div className="min-w-0 flex-1">
-              <h3 className="font-semibold">{doctor.name}</h3>
-              <p className="text-muted-foreground text-sm">
-                {doctor.specialtyName ?? "General clinic"}
-              </p>
-            </div>
-            <Button
-              variant={selectedId === doctor.id ? "default" : "outline"}
-              onClick={() => onSelect(doctor)}
-              aria-label={`Choose ${doctor.name}`}
-            >
-              {selectedId === doctor.id ? "Selected" : "Choose doctor"}
-            </Button>
-          </article>
-        ))}
-        {!visible.length && (
-          <p className="text-muted-foreground text-sm">
+      <section className="@container space-y-3">
+        <h3 aria-live="polite" className="font-semibold">
+          Doctors ({visible.length})
+        </h3>
+        {visible.length ? (
+          <ul className="grid gap-3 @min-[34rem]:grid-cols-2">
+            {visible.map((doctor) => {
+              const selected = selectedId === doctor.id;
+              const action = selected ? "Viewing times" : "View available times";
+
+              return (
+                <li
+                  key={doctor.id}
+                  className={cn(
+                    "flex min-w-0 flex-col gap-4 rounded-xl border p-4",
+                    selected ? "border-primary bg-carely-surface" : "bg-card"
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <Image
+                      src="/doctor.svg"
+                      alt=""
+                      width={42}
+                      height={62}
+                      className="bg-secondary size-16 shrink-0 rounded-xl object-contain p-1.5"
+                    />
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
+                      <h4 className="text-base font-semibold">{doctor.name}</h4>
+                      <p className="text-muted-foreground mt-1 text-sm">
+                        {doctor.specialtyName ?? "General clinic"}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    className="mt-auto"
+                    fullWidth
+                    variant={selected ? "secondary" : "outline"}
+                    onClick={() => onSelect(doctor)}
+                    aria-label={`${action} for ${doctor.name}`}
+                  >
+                    {action}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p role="status" className="text-muted-foreground text-sm">
             {doctors.length || search
               ? "No doctors match your search. Try a different name or specialty."
               : "No doctors are currently available. Contact reception for help."}

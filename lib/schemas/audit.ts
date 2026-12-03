@@ -11,6 +11,7 @@ const role = z.enum([
 const status = z.enum([
   "waiting",
   "intake_done",
+  "intake_skipped",
   "with_doctor",
   "completed",
   "in_progress",

@@ -15,15 +15,20 @@ export const bookAppointmentSchema = z.object({
       );
     }, "Appointment date must be a real calendar date"),
   patientId: z.uuid("Invalid patient ID"),
-  visitReasonId: z.uuid("Invalid visit reason ID").optional(),
+  sessionId: z.uuid("Invalid clinic session").optional(),
+  expectedSession: z
+    .object({ startTime: z.iso.time(), endTime: z.iso.time() })
+    .strict()
+    .optional(),
 });
 
 export type BookAppointmentInput = z.infer<typeof bookAppointmentSchema>;
 
-export const openDatesQuerySchema = bookAppointmentSchema.pick({ doctorId: true });
+export const openDatesQuerySchema = bookAppointmentSchema
+  .pick({ doctorId: true, patientId: true })
+  .partial({ patientId: true });
 export const patientBookingSchema = bookAppointmentSchema
-  .omit({ patientId: true, visitReasonId: true })
-  .extend({ visitReasonId: z.uuid("Invalid visit reason ID") })
+  .omit({ patientId: true })
   .strict();
 export const cancelAppointmentSchema = z.object({
   appointmentId: z.uuid("Invalid appointment ID"),
@@ -34,13 +39,9 @@ export interface BookAppointmentActor {
   role: "patient" | "receptionist" | "admin" | "doctor" | "nurse" | "pharmacist" | string;
 }
 
-export interface BookAppointmentParams {
-  doctorId: string;
-  date: string; // YYYY-MM-DD
-  patientId: string;
-  visitReasonId?: string;
+export type BookAppointmentParams = BookAppointmentInput & {
   actor: BookAppointmentActor;
-}
+};
 
 export interface BookAppointmentResult {
   success: boolean;
@@ -54,6 +55,7 @@ export interface BookAppointmentResult {
 
 export interface OpenDateEntry {
   date: string; // YYYY-MM-DD
+  sessionId: string;
   dayOfWeek: number; // 0..6
   startTime: string;
   endTime: string;
@@ -67,7 +69,7 @@ export interface OpenDatesResponse {
   doctorName?: string;
   specialtyName?: string;
   bookingWindow: { startDate: string; endDate: string };
-  unavailableDates: { date: string; status: "full" | "ended" }[];
+  unavailableDates: { date: string; status: "full" | "ended" | "already_booked" }[];
   dates: OpenDateEntry[];
 }
 
@@ -98,6 +100,7 @@ export interface PatientAppointmentView {
   id: string;
   doctorId: string;
   doctorName: string;
+  patientNo: string;
   specialtyName: string | null;
   date: string;
   appointmentNo: number;
@@ -105,6 +108,8 @@ export interface PatientAppointmentView {
   feeAmount: string | null;
   startTime: string | null;
   endTime: string | null;
+  isCheckedIn: boolean;
   isUpcoming: boolean;
+  hasVisitSummary: boolean;
   canCancel: boolean;
 }

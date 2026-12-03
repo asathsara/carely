@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CancelAppointmentDialog } from "@/components/reception/cancel-appointment-dialog";
+import {
+  PatientAppointmentLookup,
+  PatientAppointments,
+} from "@/components/reception/patient-appointments";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -23,6 +28,7 @@ import { formatPatientDate, formatSession } from "@/lib/patient-appointments";
 import type {
   BookAppointmentResult,
   OpenDateEntry,
+  OpenDatesResponse,
   PatientDoctorOption,
 } from "@/lib/schemas/booking";
 import type {
@@ -33,6 +39,10 @@ import type {
 type BookingReceipt = NonNullable<BookAppointmentResult["appointment"]> & {
   appointmentNo: number;
 };
+
+function sessionKey({ date, sessionId }: OpenDateEntry) {
+  return `${date}:${sessionId}`;
+}
 
 function initials(name: string) {
   return name
@@ -61,9 +71,15 @@ export function OnSiteChanneling() {
     null
   );
   const [patientSearchError, setPatientSearchError] = useState("");
-  const [bookingDoctor, setBookingDoctor] = useState<PatientDoctorOption | null>(null);
+  const [booking, setBooking] = useState<{
+    doctor: PatientDoctorOption;
+    patientId: string;
+  } | null>(null);
+  const bookingDoctor =
+    booking && booking.patientId === patientId ? booking.doctor : null;
   const [openDates, setOpenDates] = useState<OpenDateEntry[]>([]);
-  const [selectedDate, setSelectedDate] = useState("");
+  const [bookedDates, setBookedDates] = useState<string[]>([]);
+  const [selectedSession, setSelectedSession] = useState("");
   const [bookingError, setBookingError] = useState("");
   const [pending, setPending] = useState(false);
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null);
@@ -150,21 +166,28 @@ export function OnSiteChanneling() {
     }
   }
 
-  async function chooseDoctor(doctor: PatientDoctorOption) {
-    setBookingDoctor(doctor);
+  async function chooseDoctor(doctor: PatientDoctorOption, preselect = true) {
+    if (!patientId) return;
+    setBooking({ doctor, patientId });
     setOpenDates([]);
-    setSelectedDate("");
+    setBookedDates([]);
+    setSelectedSession("");
     setBookingError("");
     setPending(true);
     try {
       const response = await fetch(
-        `/api/appointments/open-dates?doctorId=${encodeURIComponent(doctor.id)}`,
+        `/api/appointments/open-dates?${new URLSearchParams({ doctorId: doctor.id, patientId })}`,
         { cache: "no-store" }
       );
-      const data: { dates?: OpenDateEntry[]; error?: string } = await response.json();
+      const data: OpenDatesResponse & { error?: string } = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Unable to load clinic dates.");
-      setOpenDates(data.dates ?? []);
-      setSelectedDate(data.dates?.[0]?.date ?? "");
+      setOpenDates(data.dates);
+      setBookedDates(
+        data.unavailableDates
+          .filter(({ status }) => status === "already_booked")
+          .map(({ date }) => date)
+      );
+      setSelectedSession(preselect && data.dates[0] ? sessionKey(data.dates[0]) : "");
     } catch (cause) {
       setBookingError(
         cause instanceof Error ? cause.message : "Unable to load clinic dates."
@@ -176,7 +199,8 @@ export function OnSiteChanneling() {
 
   async function saveBooking() {
     const currentPatient = patient?.id === patientId ? patient : null;
-    if (!currentPatient || !bookingDoctor || !selectedDate) return;
+    const session = openDates.find((item) => sessionKey(item) === selectedSession);
+    if (!currentPatient || !bookingDoctor || !session) return;
     setPending(true);
     setBookingError("");
     try {
@@ -186,15 +210,28 @@ export function OnSiteChanneling() {
         body: JSON.stringify({
           patientId: currentPatient.id,
           doctorId: bookingDoctor.id,
-          date: selectedDate,
+          date: session.date,
+          sessionId: session.sessionId,
+          expectedSession: { startTime: session.startTime, endTime: session.endTime },
         }),
       });
       const data: BookAppointmentResult = await response.json();
       if (!response.ok || !data.success || !data.appointment) {
+        if (
+          [
+            "APPOINTMENT_ALREADY_BOOKED",
+            "SESSION_CHANGED",
+            "SESSION_FULL",
+            "SESSION_ENDED",
+            "NO_ACTIVE_SESSION",
+          ].includes(data.code ?? "")
+        ) {
+          await chooseDoctor(bookingDoctor, false);
+        }
         throw new Error(data.error ?? "Unable to save the appointment.");
       }
       setReceipt({ ...data.appointment, appointmentNo: data.appointmentNo ?? 0 });
-      setBookingDoctor(null);
+      setBooking(null);
     } catch (cause) {
       setBookingError(
         cause instanceof Error ? cause.message : "Unable to save the appointment."
@@ -204,52 +241,33 @@ export function OnSiteChanneling() {
     }
   }
 
-  async function cancelReceipt() {
-    if (!receipt) return;
-    setPending(true);
-    setBookingError("");
-    try {
-      const response = await fetch(
-        `/api/appointments/${encodeURIComponent(receipt.id)}/cancel`,
-        {
-          method: "POST",
-        }
-      );
-      const data: { success?: boolean; error?: string } = await response.json();
-      if (!response.ok || !data.success)
-        throw new Error(data.error ?? "Unable to cancel appointment.");
-      setReceipt((current) => (current ? { ...current, status: "cancelled" } : null));
-    } catch (cause) {
-      setBookingError(
-        cause instanceof Error ? cause.message : "Unable to cancel appointment."
-      );
-    } finally {
-      setPending(false);
-    }
+  function markReceiptCancelled(id: string) {
+    setReceipt((current) =>
+      current?.id === id ? { ...current, status: "cancelled" } : current
+    );
   }
 
   const receiptDoctor = doctors?.find((doctor) => doctor.id === receipt?.doctorId);
-  const receiptDate = openDates.find((date) => date.date === receipt?.appointmentDate);
   const selectedPatient = patient?.id === patientId ? patient : null;
   const selectedPatientError =
     patientError?.id === patientId ? patientError?.message : undefined;
 
-  if (!patientId && !selectedPatient) {
-    return (
-      <Panel title="Select a patient">
-        <p className="text-muted-foreground text-sm">
-          Start from walk-in registration or search for an existing patient before
-          channeling.
-        </p>
-        <Button className="mt-4" onClick={() => router.push("/reception/register")}>
-          Go to walk-in registration
-        </Button>
-      </Panel>
-    );
-  }
-
   return (
     <div className="space-y-5">
+      {(!patientId || selectedPatientError) && (
+        <>
+          <Panel title="Select a patient">
+            <p className="text-muted-foreground text-sm">
+              Start from walk-in registration or search for an existing patient before
+              channeling.
+            </p>
+            <Button className="mt-4" onClick={() => router.push("/reception/register")}>
+              Go to walk-in registration
+            </Button>
+          </Panel>
+          <PatientAppointmentLookup />
+        </>
+      )}
       {selectedPatientError && (
         <p role="alert" className="text-destructive text-sm">
           {selectedPatientError}
@@ -331,7 +349,7 @@ export function OnSiteChanneling() {
           </Dialog>
         </Card>
       )}
-      {receipt && selectedPatient && (
+      {receipt && selectedPatient && receipt.patientId === selectedPatient.id && (
         <Panel
           title={
             receipt.status === "cancelled" ? "Appointment cancelled" : "Booking saved"
@@ -343,8 +361,8 @@ export function OnSiteChanneling() {
           <p className="text-muted-foreground mt-2 text-sm">
             {receiptDoctor?.name ?? "Doctor"} ·{" "}
             {formatPatientDate(receipt.appointmentDate)}
-            {receiptDate
-              ? ` · ${formatSession(receiptDate.startTime, receiptDate.endTime)}`
+            {receipt.sessionStartTime && receipt.sessionEndTime
+              ? ` · ${formatSession(receipt.sessionStartTime, receipt.sessionEndTime)}`
               : ""}
           </p>
           <p className="text-muted-foreground mt-3 text-sm">
@@ -352,28 +370,38 @@ export function OnSiteChanneling() {
               ? "This appointment is cancelled and its token will not be reused."
               : "The appointment is saved. Check-in is handled separately at arrival."}
           </p>
-          {bookingError && (
-            <p role="alert" className="text-destructive mt-3 text-sm">
-              {bookingError}
-            </p>
-          )}
           {receipt.status === "booked" && (
-            <Button
-              variant="outline"
-              className="mt-4"
-              disabled={pending}
-              onClick={() => void cancelReceipt()}
-            >
-              {pending ? "Cancelling..." : "Cancel appointment"}
-            </Button>
+            <div className="mt-4">
+              <CancelAppointmentDialog
+                key={receipt.id}
+                booking={{
+                  id: receipt.id,
+                  patientName: selectedPatient.fullName,
+                  doctorName: receiptDoctor?.name ?? "the doctor",
+                  date: receipt.appointmentDate,
+                  appointmentNo: receipt.appointmentNo,
+                }}
+                onCancelled={() => markReceiptCancelled(receipt.id)}
+              />
+            </div>
           )}
+        </Panel>
+      )}
+      {selectedPatient && (
+        <Panel title="Patient appointments">
+          <PatientAppointments
+            key={selectedPatient.patientNo}
+            patientNo={selectedPatient.patientNo}
+            refreshKey={receipt ? `${receipt.id}:${receipt.status}` : undefined}
+            onCancelled={markReceiptCancelled}
+          />
         </Panel>
       )}
       {selectedPatient && (
         <Dialog
           open={!!bookingDoctor}
           onOpenChange={(open) => {
-            if (!pending && !open) setBookingDoctor(null);
+            if (!pending && !open) setBooking(null);
           }}
         >
           <Panel title="Available doctors">
@@ -403,7 +431,7 @@ export function OnSiteChanneling() {
                       </div>
                     </div>
                     <Button onClick={() => void chooseDoctor(doctor)} disabled={pending}>
-                      Choose date
+                      Choose session
                     </Button>
                   </article>
                 ))}
@@ -416,8 +444,8 @@ export function OnSiteChanneling() {
             <DialogHeader>
               <DialogTitle>Confirm appointment</DialogTitle>
               <DialogDescription>
-                Choose an open clinic date. The appointment token is allocated only when
-                the booking is saved.
+                Choose an open clinic session. The appointment token is allocated only
+                when the booking is saved.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2">
@@ -425,12 +453,22 @@ export function OnSiteChanneling() {
               {pending && openDates.length === 0 && (
                 <LoadingRows label="Loading clinic dates…" count={2} />
               )}
+              {bookedDates.map((date) => (
+                <div key={date} className="bg-muted rounded-md border p-3 text-sm">
+                  <p className="font-medium">{formatPatientDate(date)}</p>
+                  <p className="text-muted-foreground text-xs">
+                    Patient already booked. No other sessions available.
+                  </p>
+                </div>
+              ))}
               {openDates.map((date) => (
                 <Button
-                  key={date.date}
-                  variant={selectedDate === date.date ? "default" : "outline"}
+                  key={sessionKey(date)}
+                  disabled={pending}
+                  variant={selectedSession === sessionKey(date) ? "default" : "outline"}
+                  aria-pressed={selectedSession === sessionKey(date)}
                   className="h-auto w-full flex-col items-start gap-1 p-3 whitespace-normal"
-                  onClick={() => setSelectedDate(date.date)}
+                  onClick={() => setSelectedSession(sessionKey(date))}
                 >
                   <span>{formatPatientDate(date.date)}</span>
                   <span className="text-xs">
@@ -443,7 +481,11 @@ export function OnSiteChanneling() {
                 <EmptyState
                   compact
                   title="No open clinic dates"
-                  description="This doctor has no available appointments in the next 14 days."
+                  description={
+                    bookedDates.length
+                      ? "This doctor has no other open dates in the next 14 days."
+                      : "This doctor has no available appointments in the next 14 days."
+                  }
                 />
               )}
             </div>
@@ -457,10 +499,10 @@ export function OnSiteChanneling() {
                 Cancel
               </DialogClose>
               <Button
-                disabled={pending || !selectedDate}
+                disabled={pending || !selectedSession}
                 onClick={() => void saveBooking()}
               >
-                {pending && selectedDate ? "Saving…" : "Save booking"}
+                {pending && selectedSession ? "Saving…" : "Save booking"}
               </Button>
             </DialogFooter>
           </DialogContent>

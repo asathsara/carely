@@ -79,14 +79,8 @@ export function BookingBrowser({
   } | null>(null);
   const browseReasonId = mode === "browse" ? reasonId : "";
   const result = response?.reasonId === browseReasonId ? response : null;
-  const searchDoctor =
-    mode === "search" ? doctors.find((item) => item.id === doctorId) : undefined;
-  const compatibleReasons = searchDoctor
-    ? reasons.filter((reason) => reason.specialtyId === searchDoctor.specialtyId)
-    : [];
-  const doctor = searchDoctor ?? result?.doctors.find((item) => item.id === doctorId);
-  const reason = (mode === "search" ? compatibleReasons : reasons).find(
-    (item) => item.id === reasonId
+  const doctor = (mode === "search" ? doctors : result?.doctors)?.find(
+    (item) => item.id === doctorId
   );
   const booking = useRef<HTMLElement>(null);
   const bookingTitle = useRef<HTMLHeadingElement>(null);
@@ -134,7 +128,6 @@ export function BookingBrowser({
   }
 
   function chooseDoctor(selected: PatientDoctorOption) {
-    if (mode === "search" && selected.id !== doctorId) setReasonId("");
     setDoctorId(selected.id);
     requestAnimationFrame(() => {
       bookingTitle.current?.focus({ preventScroll: true });
@@ -145,7 +138,12 @@ export function BookingBrowser({
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
       <Card className="min-w-0 space-y-5 p-5 sm:p-6">
-        <div role="group" aria-label="Find a doctor by" className="flex flex-wrap gap-2">
+        <h2 className="text-lg font-semibold">1. Choose a doctor</h2>
+        <div
+          role="group"
+          aria-label="Doctor search options"
+          className="flex flex-wrap gap-2"
+        >
           <Button
             variant={mode === "search" ? "default" : "outline"}
             aria-pressed={mode === "search"}
@@ -198,8 +196,8 @@ export function BookingBrowser({
       </Card>
       <Card ref={booking} className="min-w-0 scroll-mt-5 space-y-5 p-5 sm:p-6">
         <div>
-          <h2 ref={bookingTitle} tabIndex={-1} className="font-semibold">
-            Book appointment
+          <h2 ref={bookingTitle} tabIndex={-1} className="text-lg font-semibold">
+            2. Choose a date and time
           </h2>
           {doctor ? (
             <>
@@ -210,30 +208,11 @@ export function BookingBrowser({
             </>
           ) : (
             <p className="text-muted-foreground mt-2 text-sm">
-              Choose a doctor to start booking.
+              Select a doctor to see available clinic dates and times.
             </p>
           )}
         </div>
-        {searchDoctor &&
-          (compatibleReasons.length ? (
-            <VisitReasonSelect
-              id="booking-visit-reason"
-              reasons={compatibleReasons}
-              value={reasonId}
-              onChange={setReasonId}
-            />
-          ) : (
-            <p role="status" className="text-muted-foreground text-sm">
-              No visit reasons are available for this doctor. Contact reception to book.
-            </p>
-          ))}
-        {doctor && reason && (
-          <AppointmentBooking
-            key={`${doctor.id}-${reason.id}`}
-            doctor={doctor}
-            visitReasonId={reason.id}
-          />
-        )}
+        {doctor && <AppointmentBooking key={doctor.id} doctor={doctor} />}
       </Card>
     </div>
   );

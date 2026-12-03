@@ -10,7 +10,7 @@ export default function DoctorDashboardPage() {
     <>
       <PageTitle
         title="Assigned Patients"
-        description="Open visits after nurse intake and complete consultations after recording a clinical note."
+        description="Open visits when patients are ready and complete consultations after recording a clinical note."
       />
       <ConsultationQueue />
     </>

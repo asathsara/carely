@@ -5,6 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FactCard } from "@/components/patient/patient-shared";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
+import { queueDirections, queueStatusLabels } from "@/lib/constants/ui";
 import { formatPatientDate } from "@/lib/patient-appointments";
 import type { PatientAppointmentView } from "@/lib/schemas/booking";
 import type { PatientQueueStatusResponse } from "@/lib/schemas/queue";
@@ -16,6 +17,7 @@ export function QueueStatus({ appointment }: { appointment?: PatientAppointmentV
   // The queued visit can differ from the next appointment initially rendered by the server.
   const visit = data?.entry ?? appointment;
   const emptyQueue = data && !data.entry && !loading && !error;
+  const directions = data?.entry && queueDirections[data.entry.status];
   return (
     <div className="space-y-5">
       {(!emptyQueue || visit) && (
@@ -37,15 +39,14 @@ export function QueueStatus({ appointment }: { appointment?: PatientAppointmentV
         </>
       )}
       {data?.entry ? (
-        <div className="bg-carely-surface rounded-xl p-4 text-sm">
-          <p className="font-semibold">
-            Queue status: {data.entry.status.replaceAll("_", " ")}
-          </p>
-          <p className="mt-1">
-            {data.entry.status === "completed"
-              ? "This visit is complete."
-              : `Your current position: ${data.entry.position}`}
-          </p>
+        <div role="status" className="bg-carely-surface rounded-xl p-4 text-sm">
+          <p className="font-semibold">{queueStatusLabels[data.entry.status]}</p>
+          {directions && <p className="mt-1">{directions}</p>}
+          {data.entry.position !== null && (
+            <p className="mt-1">
+              Your position in the doctor’s queue: {data.entry.position}
+            </p>
+          )}
         </div>
       ) : loading ? (
         <LoadingRows
@@ -76,17 +77,19 @@ export function QueueStatus({ appointment }: { appointment?: PatientAppointmentV
           {error}
         </p>
       )}
-      <Button type="button" variant="outline" onClick={() => void refresh()}>
-        Refresh now
-      </Button>
-      {visit && (
-        <Link
-          href="/patient/appointments"
-          className={buttonVariants({ variant: "outline" })}
-        >
-          View appointments
-        </Link>
-      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => void refresh()}>
+          Refresh now
+        </Button>
+        {visit && (
+          <Link
+            href="/patient/appointments"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            View appointments
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

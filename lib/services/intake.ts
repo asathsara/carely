@@ -142,27 +142,41 @@ export async function recordIntake(input: {
     const recordedAt = new Date();
     const decimal = (value: number | null | undefined) =>
       value == null ? null : value.toFixed(1);
-    const [savedVitals] = await tx
-      .insert(vitals)
-      .values({
-        ...data.vitals,
-        encounterId: visit.id,
-        recordedBy: input.actor.userId,
-        recordedAt,
-        temperatureC: decimal(data.vitals.temperatureC),
-        weightKg: decimal(data.vitals.weightKg),
-        heightCm: decimal(data.vitals.heightCm),
-      })
-      .returning({ id: vitals.id });
-    const [savedNote] = await tx
-      .insert(preliminaryNote)
-      .values({
-        encounterId: visit.id,
-        authorId: input.actor.userId,
-        content: `Initial complaint:\n${data.complaint}\n\nPreliminary note:\n${data.preliminaryNote}`,
-        createdAt: recordedAt,
-      })
-      .returning({ id: preliminaryNote.id });
+    const { additional, ...measurements } = data.vitals;
+    const hasVitals =
+      Object.values(measurements).some((value) => value != null) ||
+      Object.values(additional ?? {}).some((value) => value != null);
+    let vitalsId: string | null = null;
+    if (hasVitals) {
+      const [savedVitals] = await tx
+        .insert(vitals)
+        .values({
+          ...measurements,
+          additional,
+          encounterId: visit.id,
+          recordedBy: input.actor.userId,
+          recordedAt,
+          temperatureC: decimal(measurements.temperatureC),
+          weightKg: decimal(measurements.weightKg),
+          heightCm: decimal(measurements.heightCm),
+        })
+        .returning({ id: vitals.id });
+      vitalsId = savedVitals.id;
+    }
+
+    let preliminaryNoteId: string | null = null;
+    if (data.preliminaryNote) {
+      const [savedNote] = await tx
+        .insert(preliminaryNote)
+        .values({
+          encounterId: visit.id,
+          authorId: input.actor.userId,
+          content: data.preliminaryNote,
+          createdAt: recordedAt,
+        })
+        .returning({ id: preliminaryNote.id });
+      preliminaryNoteId = savedNote.id;
+    }
 
     await transitionQueueEntry(
       { entryId: entry.id, from: "waiting", to: "intake_done", actor: input.actor },
@@ -179,8 +193,8 @@ export async function recordIntake(input: {
       encounterId: visit.id,
       queueEntryId: entry.id,
       status: "intake_done",
-      vitalsId: savedVitals.id,
-      preliminaryNoteId: savedNote.id,
+      vitalsId,
+      preliminaryNoteId,
       recordedAt: recordedAt.toISOString(),
     };
   });

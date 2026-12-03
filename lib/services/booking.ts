@@ -1,14 +1,13 @@
-import { and, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { appointmentActions } from "@/lib/audit/actions/appointment";
 import { db } from "@/lib/db";
-import { colomboNow } from "@/lib/clinic-time";
+import { colomboNow, isClinicDateOpen } from "@/lib/clinic-time";
 import { appointment } from "@/lib/db/schema/appointment";
 import { user } from "@/lib/db/schema/auth";
 import { doctor } from "@/lib/db/schema/doctor";
 import { doctorAvailability } from "@/lib/db/schema/doctor-availability";
 import { patient } from "@/lib/db/schema/patient";
 import { specialty } from "@/lib/db/schema/specialty";
-import { visitReason } from "@/lib/db/schema/visit-reason";
 import { queueEntry } from "@/lib/db/schema/queue-entry";
 import {
   bookAppointmentSchema,
@@ -43,7 +42,7 @@ function isTokenConflict(error: unknown): boolean {
     "code" in error &&
     error.code === "23505" &&
     "constraint_name" in error &&
-    error.constraint_name === "appointment_doctor_date_no_unique"
+    error.constraint_name === "appointment_session_date_no_unique"
   ) {
     return true;
   }
@@ -53,7 +52,7 @@ function isTokenConflict(error: unknown): boolean {
 /**
  * Called only by trusted server code with an actor derived from the session.
  * Patient callers must resolve/provision their profile before passing patientId.
- * The availability row serializes all bookings for this doctor and weekday.
+ * The doctor row serializes booking numbers, duplicate checks and schedule changes.
  */
 export async function bookAppointment(
   params: BookAppointmentParams
@@ -71,7 +70,7 @@ export async function bookAppointment(
     return failure("FORBIDDEN", "You cannot book appointments", 403);
   }
 
-  const { doctorId, patientId, date, visitReasonId } = input.data;
+  const { doctorId, patientId, date, sessionId, expectedSession } = input.data;
   // UTC arithmetic determines the weekday of the date label, independent of host TZ.
   const dayOfWeek = new Date(`${date}T00:00:00.000Z`).getUTCDay();
 
@@ -109,7 +108,8 @@ export async function bookAppointment(
           .from(doctor)
           .innerJoin(user, eq(doctor.userId, user.id))
           .where(eq(doctor.id, doctorId))
-          .limit(1);
+          .limit(1)
+          .for("update", { of: doctor });
         if (!targetDoctor) {
           return failure("DOCTOR_NOT_FOUND", "Doctor not found", 404);
         }
@@ -121,37 +121,36 @@ export async function bookAppointment(
           return failure("DOCTOR_INACTIVE", "Doctor is currently inactive");
         }
 
-        if (visitReasonId) {
-          const [reason] = await tx
-            .select({ id: visitReason.id })
-            .from(visitReason)
-            .innerJoin(doctor, eq(doctor.id, doctorId))
-            .where(
-              and(
-                eq(visitReason.id, visitReasonId),
-                sql`${visitReason.specialtyId} = ${doctor.specialtyId}`
-              )
-            )
-            .limit(1);
-          if (!reason) {
-            return failure("REASON_DOCTOR_MISMATCH", "Choose a doctor matched to your reason.");
-          }
-        }
-
-        const [availability] = await tx
+        const sessions = await tx
           .select()
           .from(doctorAvailability)
           .where(
             and(
               eq(doctorAvailability.doctorId, doctorId),
-              eq(doctorAvailability.dayOfWeek, dayOfWeek)
+              eq(doctorAvailability.dayOfWeek, dayOfWeek),
+              eq(doctorAvailability.isActive, true),
+              sessionId ? eq(doctorAvailability.id, sessionId) : undefined
             )
-          )
-          .for("update");
+          );
+        if (sessions.length > 1) {
+          return failure("SESSION_REQUIRED", "Choose a clinic session for this date.");
+        }
+        const [availability] = sessions;
         if (!availability?.isActive) {
           return failure(
             "NO_ACTIVE_SESSION",
-            "Doctor has no active clinic on this weekday"
+            "This clinic session is unavailable. Refresh the schedule and choose a session."
+          );
+        }
+        if (
+          expectedSession &&
+          (expectedSession.startTime !== availability.startTime ||
+            expectedSession.endTime !== availability.endTime)
+        ) {
+          return failure(
+            "SESSION_CHANGED",
+            "The clinic hours changed. Choose a session again.",
+            409
           );
         }
 
@@ -166,17 +165,31 @@ export async function bookAppointment(
 
         const [totals] = await tx
           .select({
-            activeCount:
-              sql<number>`count(*) filter (where ${appointment.status} <> 'cancelled')`.mapWith(
-                Number
-              ),
-            lastNumber:
-              sql<number>`coalesce(max(${appointment.appointmentNo}), 0)`.mapWith(Number),
+            alreadyBooked: sql<boolean>`count(*) filter (
+              where ${appointment.patientId} = ${patientId}
+                and ${appointment.availabilityId} = ${availability.id}
+                and ${appointment.status} <> 'cancelled'
+            ) > 0`,
+            activeCount: sql<number>`count(*) filter (
+              where ${appointment.availabilityId} = ${availability.id} and ${appointment.status} <> 'cancelled'
+            )`.mapWith(Number),
+            lastNumber: sql<number>`coalesce(max(${appointment.appointmentNo}) filter (
+              where ${appointment.availabilityId} = ${availability.id}
+            ), 0)`.mapWith(Number),
           })
           .from(appointment)
           .where(
             and(eq(appointment.doctorId, doctorId), eq(appointment.appointmentDate, date))
           );
+        if (totals.alreadyBooked) {
+          return failure(
+            "APPOINTMENT_ALREADY_BOOKED",
+            actor.role === "patient"
+              ? "You already have an appointment in this clinic session."
+              : "This patient already has an appointment in this clinic session.",
+            409
+          );
+        }
         if (totals.activeCount >= availability.maxPatients) {
           return failure("SESSION_FULL", "Session is fully booked", 409);
         }
@@ -186,8 +199,10 @@ export async function bookAppointment(
           .values({
             doctorId,
             patientId,
-            visitReasonId,
             appointmentDate: date,
+            availabilityId: availability.id,
+            sessionStartTime: availability.startTime,
+            sessionEndTime: availability.endTime,
             appointmentNo: totals.lastNumber + 1,
             status: "booked",
             source: actor.role === "patient" ? "online" : "reception",
@@ -222,7 +237,8 @@ export async function bookAppointment(
 
 /** Read-only discovery snapshot. Booking must recheck availability under its lock. */
 export async function getOpenDatesForDoctor(
-  doctorId: string
+  doctorId: string,
+  bookingPatient?: { patientId: string } | { userId: string }
 ): Promise<OpenDatesResponse> {
   if (!openDatesQuerySchema.safeParse({ doctorId }).success) {
     throw new BookingServiceError("Provide a valid doctorId.", 400, "INVALID_INPUT");
@@ -265,11 +281,25 @@ export async function getOpenDatesForDoctor(
         eq(doctorAvailability.doctorId, doctorId),
         eq(doctorAvailability.isActive, true)
       )
-    );
+    )
+    .orderBy(asc(doctorAvailability.startTime), asc(doctorAvailability.sessionNo));
+  const matchesPatient = !bookingPatient
+    ? sql`false`
+    : "patientId" in bookingPatient
+      ? eq(appointment.patientId, bookingPatient.patientId)
+      : eq(
+          appointment.patientId,
+          db
+            .select({ id: patient.id })
+            .from(patient)
+            .where(eq(patient.userId, bookingPatient.userId))
+        );
   const counts = await db
     .select({
       date: appointment.appointmentDate,
+      sessionId: appointment.availabilityId,
       bookedCount: sql<number>`count(*)`.mapWith(Number),
+      alreadyBooked: sql<boolean>`count(*) filter (where ${matchesPatient}) > 0`,
     })
     .from(appointment)
     .where(
@@ -280,35 +310,53 @@ export async function getOpenDatesForDoctor(
         ne(appointment.status, "cancelled")
       )
     )
-    .groupBy(appointment.appointmentDate);
+    .groupBy(appointment.appointmentDate, appointment.availabilityId);
 
-  const byWeekday = new Map(sessions.map((session) => [session.dayOfWeek, session]));
-  const byDate = new Map(counts.map((count) => [count.date, count.bookedCount]));
+  const byWeekday = Map.groupBy(sessions, (session) => session.dayOfWeek);
+  const byDate = Map.groupBy(counts, (count) => count.date);
   const dates: OpenDatesResponse["dates"] = [];
   const unavailableDates: OpenDatesResponse["unavailableDates"] = [];
   for (const day of window) {
-    const session = byWeekday.get(day.dayOfWeek);
-    if (!session) continue;
-
-    const bookedCount = byDate.get(day.date) ?? 0;
-    const availableCount = session.maxPatients - bookedCount;
-    if (availableCount <= 0) {
-      unavailableDates.push({ date: day.date, status: "full" });
-      continue;
-    }
-    if (day.date === now.date && now.time >= session.endTime) {
-      unavailableDates.push({ date: day.date, status: "ended" });
-      continue;
-    }
-
-    dates.push({
-      ...day,
-      startTime: session.startTime,
-      endTime: session.endTime,
-      maxPatients: session.maxPatients,
-      bookedCount,
-      availableCount,
+    const dayCounts = byDate.get(day.date) ?? [];
+    const daySessions = byWeekday.get(day.dayOfWeek);
+    if (!daySessions) continue;
+    const bookedSessionIds = new Set(
+      dayCounts.filter((count) => count.alreadyBooked).map((count) => count.sessionId)
+    );
+    const unbookedSessions = daySessions.filter(
+      (session) => !bookedSessionIds.has(session.id)
+    );
+    const openSessions = unbookedSessions.filter((session) =>
+      isClinicDateOpen(day.date, session.endTime, now)
+    );
+    const bookable = openSessions.flatMap((session) => {
+      const bookedCount =
+        dayCounts.find((count) => count.sessionId === session.id)?.bookedCount ?? 0;
+      const availableCount = session.maxPatients - bookedCount;
+      return availableCount > 0
+        ? [
+            {
+              ...day,
+              sessionId: session.id,
+              startTime: session.startTime,
+              endTime: session.endTime,
+              maxPatients: session.maxPatients,
+              bookedCount,
+              availableCount,
+            },
+          ]
+        : [];
     });
+    if (bookable.length) dates.push(...bookable);
+    else
+      unavailableDates.push({
+        date: day.date,
+        status: openSessions.length
+          ? "full"
+          : unbookedSessions.length < daySessions.length
+            ? "already_booked"
+            : "ended",
+      });
   }
 
   return {
@@ -345,8 +393,6 @@ export async function cancelAppointment(
       }
       const [target] = await tx
         .select({
-          doctorId: appointment.doctorId,
-          date: appointment.appointmentDate,
           patientUserId: patient.userId,
         })
         .from(appointment)
@@ -359,19 +405,6 @@ export async function cancelAppointment(
       ) {
         return failure("APPOINTMENT_NOT_FOUND", "Appointment not found", 404);
       }
-
-      // Lock availability before the appointment, matching booking's lock order.
-      const weekday = new Date(`${target.date}T00:00:00Z`).getUTCDay();
-      const [session] = await tx
-        .select()
-        .from(doctorAvailability)
-        .where(
-          and(
-            eq(doctorAvailability.doctorId, target.doctorId),
-            eq(doctorAvailability.dayOfWeek, weekday)
-          )
-        )
-        .for("update");
 
       const [locked] = await tx
         .select()
@@ -392,28 +425,28 @@ export async function cancelAppointment(
           409
         );
       }
-      const now = colomboNow();
       if (
         locked.status !== "booked" ||
-        target.date < now.date ||
-        (target.date === now.date && session && now.time >= session.endTime)
+        !isClinicDateOpen(locked.appointmentDate, locked.sessionEndTime, colomboNow())
       ) {
         return failure(
           "APPOINTMENT_CLOSED",
-          "This appointment can no longer be cancelled. Please contact reception.",
+          actor.role === "patient"
+            ? "This appointment can no longer be cancelled. Please contact reception."
+            : "This appointment can no longer be cancelled.",
           409
         );
       }
       await tx
         .update(appointment)
-        .set({ status: "cancelled", updatedAt: new Date() })
+        .set({ status: "cancelled", cancelledBy: actor.userId, updatedAt: new Date() })
         .where(eq(appointment.id, appointmentId));
       await recordAudit(tx, {
         actorId: actor.userId,
         action: appointmentActions.cancelled,
         targetType: "appointment",
         targetId: appointmentId,
-        metadata: {},
+        metadata: { fromStatus: "booked", toStatus: "cancelled" },
       });
       return { success: true };
     },

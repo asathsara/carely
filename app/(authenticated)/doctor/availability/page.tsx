@@ -5,10 +5,8 @@ import { AvailabilitySkeleton } from "@/components/doctor/availability-skeleton"
 import { PageTitle } from "@/components/workspace/workspace-ui";
 import { requireRole } from "@/lib/auth-guard";
 import type { DoctorAvailability } from "@/lib/db/schema/doctor-availability";
-import {
-  AvailabilityServiceError,
-  getDoctorAvailability,
-} from "@/lib/services/availability";
+import { getDoctorAvailability } from "@/lib/services/availability";
+import { ServiceError } from "@/lib/services/service-error";
 
 export const metadata: Metadata = { title: "Doctor Availability" };
 export const instant = false;
@@ -19,9 +17,12 @@ async function DoctorAvailability() {
   let loadError = "";
 
   try {
-    availability = await getDoctorAvailability(session.user.id);
+    availability = await getDoctorAvailability(
+      { userId: session.user.id, role: "doctor" },
+      session.user.id
+    );
   } catch (error) {
-    if (error instanceof AvailabilityServiceError) {
+    if (error instanceof ServiceError) {
       loadError = error.message;
     } else {
       console.error("Unable to load doctor availability:", error);

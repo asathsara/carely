@@ -34,8 +34,7 @@ export function parseIntakeForm(data: FormData) {
   if (Object.keys(extra).length) vitals.additional = extra;
   return recordIntakeSchema.safeParse({
     vitals,
-    complaint: data.get("complaint"),
-    preliminaryNote: data.get("preliminaryNote"),
+    preliminaryNote: data.get("preliminaryNote") ?? undefined,
   });
 }
 
@@ -44,13 +43,11 @@ export function intakeValidationMessages(error: ZodError) {
     const key = issue.path[0] === "vitals" ? issue.path[1] : issue.path[0];
     const label =
       intakeMeasurements.find((field) => field.name === key)?.label ??
-      (key === "complaint"
-        ? "Initial complaint"
-        : key === "preliminaryNote"
-          ? "Nursing observations"
-          : key === "additional"
-            ? "Additional measurements"
-            : "Measurements");
+      (key === "preliminaryNote"
+        ? "Preliminary note"
+        : key === "additional"
+          ? "Additional measurements"
+          : "Measurements");
     return `${label}: ${issue.message}`;
   });
 }

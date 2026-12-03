@@ -7,7 +7,7 @@ export default function Loading() {
     <>
       <PageTitle
         title="Appointment details"
-        description="Keep your reference and appointment number for reception."
+        description="Keep your patient number and appointment number for reception."
       />
       <Card className="p-5 sm:p-8">
         <LoadingFields label="Loading appointment details…" className="sm:grid-cols-2" />

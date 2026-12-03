@@ -16,7 +16,8 @@ import {
 import { PageTitle, Panel } from "@/components/workspace/workspace-ui";
 import { LoadingRows, SkeletonRows } from "@/components/workspace/loading-skeleton";
 import { useVisiblePolling } from "@/lib/hooks/use-visible-polling";
-import { formatPatientDate } from "@/lib/patient-appointments";
+import { formatPatientDate, formatSession } from "@/lib/patient-appointments";
+import { cancelAppointmentSchema } from "@/lib/schemas/booking";
 import type {
   ReceptionAppointmentDoctor,
   ReceptionAppointmentSearchResponse,
@@ -25,7 +26,10 @@ import { cn } from "@/lib/utils";
 
 export function AppointmentCheckIn() {
   const bookingReference = useSearchParams().get("booking")?.slice(0, 120) ?? "";
-  const [query, setQuery] = useState(bookingReference);
+  const isBookingId = cancelAppointmentSchema.safeParse({
+    appointmentId: bookingReference,
+  }).success;
+  const [query, setQuery] = useState(isBookingId ? "" : bookingReference);
   const [search, setSearch] = useState(bookingReference);
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -139,7 +143,7 @@ export function AppointmentCheckIn() {
             id="booking-search"
             label="Find booking"
             showLabel
-            placeholder="Booking reference, appointment number, or patient"
+            placeholder="Patient name, patient number, or appointment number"
             value={query}
             maxLength={120}
             onChange={(event) => setQuery(event.target.value)}
@@ -230,7 +234,10 @@ export function AppointmentCheckIn() {
                   #{item.appointmentNo} · {item.patientName}
                 </span>
                 <span className="text-muted-foreground mt-1 block text-xs">
-                  {item.doctorName} · {bookingStatus(item)}
+                  {item.patientNo} · {item.doctorName} · {bookingStatus(item)}
+                  {item.startTime && item.endTime
+                    ? ` · ${formatSession(item.startTime, item.endTime)}`
+                    : ""}
                 </span>
               </button>
             ))}
@@ -261,14 +268,14 @@ export function AppointmentCheckIn() {
         </Panel>
         <Panel title="Booking details" className="min-w-0 lg:col-span-2">
           {selected ? (
-            <BookingDetails key={selected.id} booking={selected} onCheckedIn={refresh} />
+            <BookingDetails key={selected.id} booking={selected} onUpdated={refresh} />
           ) : searchLoading ? (
             <div aria-hidden="true">
               <SkeletonRows count={1} />
             </div>
           ) : !error ? (
             <p className="text-muted-foreground text-sm">
-              Select a booking to review check-in details.
+              Select a booking to check in the patient or cancel the appointment.
             </p>
           ) : null}
         </Panel>

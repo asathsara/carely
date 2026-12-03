@@ -8,6 +8,7 @@ const clinicTimeSchema = z
 export const availabilitySessionSchema = z
   .object({
     dayOfWeek: z.number().int().min(0).max(6),
+    sessionNo: z.number().int().min(0).max(32767).optional(),
     startTime: clinicTimeSchema,
     endTime: clinicTimeSchema,
     maxPatients: z
@@ -25,21 +26,46 @@ export const availabilitySessionSchema = z
 
 export const saveAvailabilitySchema = z
   .object({
-    sessions: z.array(availabilitySessionSchema).min(1).max(7),
+    sessions: z.array(availabilitySessionSchema).min(1),
   })
   .strict()
   .superRefine(({ sessions }, context) => {
-    const weekdays = new Set<number>();
+    const slots = new Set<string>();
+    const activeByDay = new Map<
+      number,
+      { index: number; start: string; end: string }[]
+    >();
     sessions.forEach((session, index) => {
-      if (weekdays.has(session.dayOfWeek)) {
+      const { dayOfWeek, sessionNo = 0, isActive, startTime, endTime } = session;
+      const key = `${dayOfWeek}:${sessionNo}`;
+      if (slots.has(key)) {
         context.addIssue({
           code: "custom",
-          message: "Only one clinic session is allowed per weekday",
-          path: ["sessions", index, "dayOfWeek"],
+          message: "This clinic session appears more than once.",
+          path: ["sessions", index, "startTime"],
         });
       }
-      weekdays.add(session.dayOfWeek);
+      slots.add(key);
+      if (isActive) {
+        const day = activeByDay.get(dayOfWeek) ?? [];
+        day.push({ index, start: startTime, end: endTime });
+        activeByDay.set(dayOfWeek, day);
+      }
     });
+    for (const day of activeByDay.values()) {
+      day.sort((left, right) => left.start.localeCompare(right.start));
+      let lastEnd = "";
+      for (const { index, start, end } of day) {
+        if (start < lastEnd) {
+          context.addIssue({
+            code: "custom",
+            message: "Enabled sessions on the same day cannot overlap.",
+            path: ["sessions", index, "startTime"],
+          });
+        }
+        if (end > lastEnd) lastEnd = end;
+      }
+    }
   });
 
 export type AvailabilitySessionInput = z.infer<typeof availabilitySessionSchema>;

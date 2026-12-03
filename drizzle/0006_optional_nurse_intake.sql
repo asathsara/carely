@@ -1,0 +1,2 @@
+ALTER TABLE "queue_entry" DROP CONSTRAINT "queue_entry_status_check";--> statement-breakpoint
+ALTER TABLE "queue_entry" ADD CONSTRAINT "queue_entry_status_check" CHECK ("queue_entry"."status" in ('waiting', 'intake_done', 'intake_skipped', 'with_doctor', 'completed'));

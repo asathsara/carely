@@ -29,12 +29,12 @@ export async function POST(request: Request) {
     const parsed = checkInAppointmentSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Provide a valid appointment ID." },
+        { error: "Provide a valid appointment ID and a valid check-in destination." },
         { status: 400, headers }
       );
     }
     const entry = await checkInAppointment({
-      appointmentId: parsed.data.appointmentId,
+      ...parsed.data,
       actor: { userId: session.user.id, role: session.user.role },
     });
     return NextResponse.json({ entry }, { status: 201, headers });

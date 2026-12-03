@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { maxDispenseQuantity, maxPrescriptionDays } from "@/lib/prescription-quantity";
 
 export const prescriptionEncounterParamsSchema = z.object({ id: z.uuid() }).strict();
 export const prescriptionParamsSchema = z.object({ id: z.uuid() }).strict();
@@ -7,8 +8,8 @@ const prescriptionDirectionsSchema = z
   .object({
     dosage: z.string().trim().min(1).max(200),
     frequency: z.string().trim().min(1).max(200),
-    durationDays: z.number().int().min(1).max(365),
-    quantity: z.number().int().min(1).max(10000),
+    durationDays: z.number().int().min(1).max(maxPrescriptionDays),
+    quantity: z.number().int().min(1).max(maxDispenseQuantity),
     instructions: z.string().trim().min(1).max(1000).optional(),
   })
   .strict();
@@ -64,11 +65,38 @@ export type PrescriptionItemView = {
   instructions: string | null;
 };
 export type PrescriptionView = CreatedPrescription & { items: PrescriptionItemView[] };
+export type PatientPrescriptionView = PrescriptionView & {
+  appointmentId: string;
+  doctorName: string;
+  visitDate: string;
+  appointmentNo: number;
+  hasVisitSummary: boolean;
+};
+
+export const pharmacyPrescriptionSearchSchema = z.object({
+  q: z.string().trim().min(1).max(120),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+});
+
+export type PharmacyPrescriptionMatch = {
+  id: string;
+  patientName: string;
+  patientNo: string;
+  doctorName: string;
+  createdAt: string;
+  status: string;
+};
+export type PharmacyPrescriptionSearchResponse = {
+  prescriptions: PharmacyPrescriptionMatch[];
+  hasMore: boolean;
+};
+
 export type DispensingEligibility =
   | { status: "ready" | "dispensed" | "empty" }
   | { status: "insufficient_stock"; shortMedicines: string[] };
-export type PharmacistPrescriptionView = PrescriptionView & {
-  dispensing: DispensingEligibility;
-};
+export type PharmacistPrescriptionView = PrescriptionView &
+  PharmacyPrescriptionMatch & {
+    dispensing: DispensingEligibility;
+  };
 export type PrescriptionResponse = { prescription: PharmacistPrescriptionView };
-export type PatientPrescriptionsResponse = { prescriptions: PrescriptionView[] };
+export type PatientPrescriptionsResponse = { prescriptions: PatientPrescriptionView[] };

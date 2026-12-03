@@ -36,7 +36,7 @@ export default async function AppointmentConfirmedPage({
             ? "Appointment confirmed"
             : "Appointment details"
         }
-        description="Keep your reference and appointment number for reception."
+        description="Keep your patient number and appointment number for reception."
       />
       <Card className="space-y-5 p-5 sm:p-8">
         <StatusBadge tone={appointment.status === "booked" ? "green" : "blue"}>
@@ -53,11 +53,11 @@ export default async function AppointmentConfirmedPage({
             label="Clinic hours"
             value={formatSession(appointment.startTime, appointment.endTime)}
           />
-          <FactCard label="Reference" value={appointment.id} />
+          <FactCard label="Patient number" value={appointment.patientNo} />
         </div>
         <p className="text-muted-foreground text-sm">
-          Your appointment number gives your order within the session. Check in at
-          reception when you arrive; consultation times can vary.
+          Give reception your appointment number when you check in. Consultation times can
+          vary within the session.
         </p>
         <div className="flex flex-wrap gap-3">
           <Link className={buttonVariants({})} href="/patient/appointments">

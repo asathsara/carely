@@ -7,11 +7,9 @@ import {
   ClipboardPlus,
   LayoutDashboard,
   ListOrdered,
-  PackageOpen,
   PackageSearch,
   Pill,
   ScrollText,
-  Search,
   Settings,
   Stethoscope,
   UserPlus,
@@ -24,8 +22,8 @@ export type NavItem = { href: string; icon: LucideIcon; label: string };
 export const roleNavigation = {
   patient: [
     { label: "Dashboard", href: "/patient", icon: LayoutDashboard },
-    { label: "Find a Doctor", href: "/patient/book", icon: Search },
-    { label: "Appointments", href: "/patient/appointments", icon: CalendarDays },
+    { label: "Book an appointment", href: "/patient/book", icon: CalendarPlus },
+    { label: "My appointments", href: "/patient/appointments", icon: CalendarDays },
     { label: "Live Queue", href: "/patient/queue", icon: ListOrdered },
     { label: "Prescriptions", href: "/patient/prescriptions", icon: Pill },
     { label: "Profile", href: "/patient/profile", icon: UserRound },
@@ -49,11 +47,11 @@ export const roleNavigation = {
   ],
   pharmacy: [
     { label: "Inventory", href: "/pharmacy", icon: PackageSearch },
-    { label: "Receive Stock", href: "/pharmacy/stock", icon: PackageOpen },
     { label: "Prescriptions", href: "/pharmacy/prescriptions", icon: Pill },
   ],
   admin: [
     { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
+    { label: "Appointments", href: "/admin/appointments", icon: CalendarDays },
     { label: "Staff Management", href: "/admin/staff", icon: Users },
     { label: "Specialties", href: "/admin/specialties", icon: Stethoscope },
     { label: "System Settings", href: "/admin/settings", icon: Settings },

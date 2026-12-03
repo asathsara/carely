@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Loader2, Mail, Plus, UserCheck, UserX } from "lucide-react";
+import { DoctorAvailabilityDialog } from "@/components/admin/doctor-availability-dialog";
 import { DoctorSpecialtyDialog } from "@/components/admin/doctor-specialty-dialog";
 import { SpecialtySelect } from "@/components/admin/specialty-select";
 import { Avatar } from "@/components/ui/avatar";
@@ -93,7 +94,6 @@ export function StaffDirectory() {
       name: "",
       email: "",
       role: "nurse",
-      department: "",
       specialtyId: "",
     },
   });
@@ -125,20 +125,16 @@ export function StaffDirectory() {
     setDirectoryRequest((current) => current + 1);
   }
 
-  const filtered = (staff ?? []).filter((item) =>
-    `${item.name} ${item.email} ${item.role === "doctor" ? item.specialty?.name ?? "Unassigned" : item.department} ${item.role}`
+  const search = query.trim().toLowerCase();
+  const filtered = (staff ?? []).filter((item) => {
+    const specialty = item.role === "doctor" ? item.specialty?.name ?? "Unassigned" : "";
+    return `${item.name} ${item.email} ${item.role} ${specialty}`
       .toLowerCase()
-      .includes(query.trim().toLowerCase())
-  );
+      .includes(search);
+  });
 
   function openAddModal() {
-    reset({
-      name: "",
-      email: "",
-      role: "nurse",
-      department: "",
-      specialtyId: "",
-    });
+    reset();
     setMessage("");
     setError("");
     setInviteWarning("");
@@ -248,7 +244,7 @@ export function StaffDirectory() {
               id="staff-search"
               label="Search staff"
               showLabel
-              placeholder="Search staff by name, email or department"
+              placeholder="Search by name, email, role, or specialty"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               controlSize="compact"
@@ -353,7 +349,7 @@ export function StaffDirectory() {
                 )}
               </div>
 
-              {selectedRole === "doctor" ? (
+              {selectedRole === "doctor" && (
                 <Controller
                   name="specialtyId"
                   control={control}
@@ -368,23 +364,6 @@ export function StaffDirectory() {
                       error={fieldState.error?.message}
                     />
                   )}
-                />
-              ) : (
-                <Input
-                  id="new-staff-dept"
-                  label="Department"
-                  showLabel
-                  maxLength={120}
-                  placeholder={
-                    selectedRole === "nurse"
-                      ? "e.g. OPD / Emergency"
-                      : selectedRole === "receptionist"
-                        ? "e.g. Main Lobby"
-                        : "e.g. Inpatient Pharmacy"
-                  }
-                  disabled={isSubmitting}
-                  error={errors.department?.message}
-                  {...register("department")}
                 />
               )}
             </div>
@@ -464,35 +443,27 @@ export function StaffDirectory() {
                       {member.role}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground text-xs xl:sr-only">
-                      {member.role === "doctor" ? "Specialty" : "Department"}
-                    </dt>
-                    <dd className="mt-1 xl:mt-0">
-                      {member.role === "doctor" ? (
-                        <div className="space-y-0.5">
-                          <p>{member.specialty?.name ?? "Unassigned"}</p>
-                          <DoctorSpecialtyDialog
-                            member={member}
-                            onSaved={(specialty) => {
-                              setStaff(
-                                (current) =>
-                                  current?.map((item) =>
-                                    item.id === member.id
-                                      ? { ...item, specialty, department: specialty.name }
-                                      : item
-                                  ) ?? null
-                              );
-                              setError("");
-                              setMessage(`Specialty updated for ${member.name}.`);
-                            }}
-                          />
-                        </div>
-                      ) : (
-                        member.department
-                      )}
-                    </dd>
-                  </div>
+                  {member.role === "doctor" && (
+                    <div>
+                      <dt className="text-muted-foreground text-xs xl:sr-only">Specialty</dt>
+                      <dd className="mt-1 space-y-0.5 xl:mt-0">
+                        <p>{member.specialty?.name ?? "Unassigned"}</p>
+                        <DoctorSpecialtyDialog
+                          member={member}
+                          onSaved={(specialty) => {
+                            setStaff(
+                              (current) =>
+                                current?.map((item) =>
+                                  item.id === member.id ? { ...item, specialty } : item
+                                ) ?? null
+                            );
+                            setError("");
+                            setMessage(`Specialty updated for ${member.name}.`);
+                          }}
+                        />
+                      </dd>
+                    </div>
+                  )}
                 </dl>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 xl:col-span-4 xl:justify-end">
@@ -510,7 +481,10 @@ export function StaffDirectory() {
                     </Badge>
                   )}
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {member.role === "doctor" && member.active && (
+                      <DoctorAvailabilityDialog member={member} />
+                    )}
                     {member.active && member.inviteStatus === "pending" && (
                       <Button
                         variant="outline"

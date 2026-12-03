@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { QueueStatus } from "@/lib/schemas/queue";
 
 export const openConsultationParamsSchema = z.object({ entryId: z.uuid() }).strict();
 export const openConsultationSchema = z.object({}).strict();
@@ -27,7 +28,9 @@ export type DoctorConsultationEntry = {
   queueEntryId: string;
   encounterId: string;
   appointmentNo: number;
-  status: "waiting" | "intake_done" | "with_doctor" | "completed";
+  sessionStartTime: string | null;
+  sessionEndTime: string | null;
+  status: QueueStatus;
   checkedInAt: string;
   hasClinicalNote: boolean;
   patient: { id: string; patientNo: string; fullName: string };

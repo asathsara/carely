@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { CalendarDays } from "lucide-react";
 import { TZDate, useDayPicker, type DropdownProps } from "react-day-picker";
 import { enGB } from "react-day-picker/locale";
@@ -77,31 +77,48 @@ export function DatePicker({
   name,
   label,
   placeholder = "Select a date",
+  minDate,
   maxDate,
   value,
   onChange,
   disabled,
   error,
+  controlSize = "default",
+  ref,
 }: {
   id: string;
   name?: string;
   label: string;
   placeholder?: string;
+  minDate?: string;
   maxDate?: string;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
   error?: string;
+  controlSize?: "default" | "compact";
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const [open, setOpen] = useState(false);
   const todayKey = colomboNow().date;
   const today = calendarDate(todayKey);
+  const earliest = minDate ? calendarDate(minDate) : undefined;
   const latest = maxDate ? calendarDate(maxDate) : undefined;
   const selected = value ? calendarDate(value) : undefined;
-  const firstYear = Math.min(
-    today.getUTCFullYear() - 120,
-    selected?.getUTCFullYear() ?? Infinity
+  const currentYear = today.getUTCFullYear();
+  const selectedYear = selected?.getUTCFullYear() ?? currentYear;
+  const firstYear = Math.min(currentYear - 120, selectedYear);
+  const lastYear = Math.max(
+    currentYear + 120,
+    earliest?.getUTCFullYear() ?? currentYear,
+    selectedYear
   );
+  const startMonth =
+    earliest ?? calendarDate(`${String(firstYear).padStart(4, "0")}-01-01`);
+  const endMonth = latest ?? calendarDate(`${lastYear}-12-31`);
+  let defaultMonth = selected ?? today;
+  if (earliest && defaultMonth < earliest) defaultMonth = earliest;
+  if (latest && defaultMonth > latest) defaultMonth = latest;
   const display = value ? formatPatientDate(value) : placeholder;
 
   return (
@@ -109,10 +126,11 @@ export function DatePicker({
       <label htmlFor={id} className="block text-xs font-semibold">
         {label}
       </label>
-      {name && <input type="hidden" name={name} value={value} />}
+      {name && <input type="hidden" name={name} value={value} disabled={disabled} />}
       <Popover open={open && !disabled} onOpenChange={setOpen}>
         <PopoverTrigger
           id={id}
+          ref={ref}
           aria-label={`${label}, ${display}`}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
@@ -122,7 +140,8 @@ export function DatePicker({
               type="button"
               variant="outline"
               className={cn(
-                "min-h-12 w-full justify-start px-3.5 sm:min-h-14",
+                "w-full justify-start px-3.5",
+                controlSize === "compact" ? "min-h-11" : "min-h-12 sm:min-h-14",
                 error && "border-destructive"
               )}
             />
@@ -141,13 +160,14 @@ export function DatePicker({
             locale={enGB}
             timeZone="UTC"
             today={today}
-            defaultMonth={
-              selected && (!maxDate || value <= maxDate) ? selected : (latest ?? today)
-            }
+            defaultMonth={defaultMonth}
             selected={selected}
-            startMonth={calendarDate(`${String(firstYear).padStart(4, "0")}-01-01`)}
-            endMonth={latest}
-            disabled={latest ? { after: latest } : undefined}
+            startMonth={startMonth}
+            endMonth={endMonth}
+            disabled={[
+              ...(earliest ? [{ before: earliest }] : []),
+              ...(latest ? [{ after: latest }] : []),
+            ]}
             components={{
               MonthsDropdown: CalendarMonthSelect,
               YearsDropdown: CalendarYearSelect,
