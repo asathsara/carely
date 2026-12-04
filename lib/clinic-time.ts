@@ -26,3 +26,7 @@ export function isClinicDateOpen(
 ) {
   return date > now.date || (date === now.date && (!endTime || now.time < endTime));
 }
+
+export function clinicDayOfWeek(date: string) {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}

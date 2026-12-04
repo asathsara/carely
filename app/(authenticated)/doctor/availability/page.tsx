@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DoctorAvailabilityForm } from "@/components/doctor/availability-form";
 import { AvailabilitySkeleton } from "@/components/doctor/availability-skeleton";
+import { BlockedDates } from "@/components/doctor/blocked-dates";
 import { PageTitle } from "@/components/workspace/workspace-ui";
 import { requireRole } from "@/lib/auth-guard";
 import type { DoctorAvailability } from "@/lib/db/schema/doctor-availability";
@@ -31,7 +32,13 @@ async function DoctorAvailability() {
   }
 
   return (
-    <DoctorAvailabilityForm initialAvailability={availability} initialError={loadError} />
+    <div className="space-y-6">
+      <DoctorAvailabilityForm
+        initialAvailability={availability}
+        initialError={loadError}
+      />
+      <BlockedDates />
+    </div>
   );
 }
 

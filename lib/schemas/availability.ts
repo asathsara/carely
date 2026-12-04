@@ -72,3 +72,27 @@ export type SaveAvailabilityInput = z.infer<typeof saveAvailabilitySchema>;
 export interface AvailabilityResponse {
   availability: DoctorAvailability[];
 }
+
+export const exceptionReasonMaxLength = 200;
+
+export const removeAvailabilityExceptionSchema = z
+  .object({
+    date: z.iso
+      .date("Choose a valid date in YYYY-MM-DD format.")
+      .refine((date) => date >= "0001-01-01", "Choose a valid calendar date."),
+    sessionId: z.uuid("Choose a valid clinic session.").optional(),
+  })
+  .strict();
+
+export const addAvailabilityExceptionSchema = removeAvailabilityExceptionSchema.extend({
+  reason: z.string().trim().max(exceptionReasonMaxLength).optional(),
+});
+
+export interface AvailabilityExceptionsResponse {
+  exceptions: {
+    exceptionDate: string;
+    sessionId: string | null;
+    session: { startTime: string; endTime: string } | null;
+    reason: string | null;
+  }[];
+}
