@@ -2,6 +2,7 @@ import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuthError, requireRole } from "@/lib/auth-guard";
+import { isSameOrigin } from "@/lib/request-origin";
 import { togglePatientAccountStatus } from "@/lib/services/patient-accounts";
 import { ServiceError } from "@/lib/services/service-error";
 
@@ -15,8 +16,7 @@ export async function PATCH(
 ) {
   try {
     const { user } = await requireRole("admin", request.headers);
-    const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin) {
+    if (!isSameOrigin(request)) {
       throw new AuthError("Cross-origin account changes are not allowed.", 403);
     }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { AuthError, requireRole } from "@/lib/auth-guard";
+import { isSameOrigin } from "@/lib/request-origin";
 import { checkInAppointmentSchema } from "@/lib/schemas/queue";
 import { checkInAppointment } from "@/lib/services/queue";
 import { ServiceError } from "@/lib/services/service-error";
@@ -9,8 +10,7 @@ const headers = { "Cache-Control": "no-store" };
 
 export async function POST(request: Request) {
   try {
-    const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin) {
+    if (!isSameOrigin(request)) {
       return NextResponse.json(
         { error: "Cross-origin queue changes are not allowed." },
         { status: 403, headers }

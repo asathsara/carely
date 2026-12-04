@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { unstable_rethrow } from "next/navigation";
 import { AuthError, requireRole } from "@/lib/auth-guard";
+import { isSameOrigin } from "@/lib/request-origin";
 import { patientProfileUpdateSchema } from "@/lib/schemas/patient-update";
 import { updateOwnPatientProfile } from "@/lib/services/patient";
 import { ServiceError } from "@/lib/services/service-error";
@@ -9,8 +10,7 @@ import { ServiceError } from "@/lib/services/service-error";
 const headers = { "Cache-Control": "no-store" };
 export async function PATCH(request: Request) {
   try {
-    const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin)
+    if (!isSameOrigin(request))
       return NextResponse.json(
         { error: "Cross-origin profile changes are not allowed." },
         { status: 403, headers }

@@ -2,19 +2,14 @@ import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { ZodError } from "zod";
 import { AuthError, requireRole } from "@/lib/auth-guard";
+import { isSameOrigin } from "@/lib/request-origin";
 import { ServiceError } from "@/lib/services/service-error";
 
 export const pharmacyHeaders = { "Cache-Control": "no-store" };
 
 export async function requirePharmacist(request: Request, write = false) {
-  if (write) {
-    const origin = request.headers.get("origin");
-    const url = new URL(request.url);
-    // Next.js can normalize loopback hostnames in the request URL.
-    const host = request.headers.get("host") ?? url.host;
-    if (origin && origin !== `${url.protocol}//${host}`) {
-      throw new AuthError("Cross-origin pharmacy changes are not allowed.", 403);
-    }
+  if (write && !isSameOrigin(request)) {
+    throw new AuthError("Cross-origin pharmacy changes are not allowed.", 403);
   }
   const session = await requireRole("pharmacist", request.headers);
   return { userId: session.user.id, role: session.user.role };

@@ -1,12 +1,13 @@
 # syntax=docker/dockerfile:1
-FROM node:24-bookworm-slim AS base
+FROM node:24-alpine AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm install --global pnpm@11.20.0
 
 FROM base AS dependencies
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=cache,target=/pnpm/store \
+    pnpm install --frozen-lockfile --store-dir=/pnpm/store --network-concurrency=8 --fetch-retries=4
 
 # One-off migration and administrator bootstrap commands use this target.
 FROM base AS tooling
@@ -23,7 +24,7 @@ RUN DATABASE_URL=postgresql://build:build@127.0.0.1:1/build \
     BETTER_AUTH_URL=http://localhost:3000 \
     pnpm build
 
-FROM node:24-bookworm-slim AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

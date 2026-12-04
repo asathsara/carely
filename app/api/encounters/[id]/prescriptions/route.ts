@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { AuthError, requireRole } from "@/lib/auth-guard";
+import { isSameOrigin } from "@/lib/request-origin";
 import {
   createPrescriptionSchema,
   prescriptionEncounterParamsSchema,
@@ -16,10 +17,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const origin = request.headers.get("origin");
-    const url = new URL(request.url);
-    const host = request.headers.get("host") ?? url.host;
-    if (origin && origin !== `${url.protocol}//${host}`) {
+    if (!isSameOrigin(request)) {
       return NextResponse.json(
         { error: "Cross-origin prescription changes are not allowed." },
         { status: 403, headers }
