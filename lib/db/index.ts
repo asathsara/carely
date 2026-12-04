@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import * as appointmentSchema from "./schema/appointment";
 import * as authSchema from "./schema/auth";
 import * as availabilitySchema from "./schema/doctor-availability";
+import * as availabilityExceptionSchema from "./schema/doctor-availability-exception";
 import * as doctorSchema from "./schema/doctor";
 import * as patientSchema from "./schema/patient";
 import * as settingsSchema from "./schema/settings";
@@ -49,6 +50,7 @@ export const db = drizzle(conn, {
     ...visitReasonSchema,
     ...doctorSchema,
     ...availabilitySchema,
+    ...availabilityExceptionSchema,
     ...appointmentSchema,
     ...queueSchema,
     ...encounterSchema,

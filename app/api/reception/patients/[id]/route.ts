@@ -8,6 +8,7 @@ import {
 import { receptionPatientIdSchema } from "@/lib/schemas/reception";
 import { receptionistPatientUpdateSchema } from "@/lib/schemas/patient-update";
 import { requireRole } from "@/lib/auth-guard";
+import { isSameOrigin } from "@/lib/request-origin";
 import { ServiceError } from "@/lib/services/service-error";
 import { updatePatientByReceptionist } from "@/lib/services/patient";
 import { getReceptionPatientDetails } from "@/lib/services/reception";
@@ -37,8 +38,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin)
+    if (!isSameOrigin(request))
       return NextResponse.json(
         { error: "Cross-origin patient changes are not allowed." },
         { status: 403, headers: receptionHeaders }

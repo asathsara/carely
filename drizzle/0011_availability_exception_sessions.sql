@@ -1,0 +1,5 @@
+ALTER TABLE "doctor_availability_exception" DROP CONSTRAINT "doctor_availability_exception_doctor_date_unique";--> statement-breakpoint
+ALTER TABLE "doctor_availability_exception" ADD COLUMN "availability_id" uuid;--> statement-breakpoint
+ALTER TABLE "doctor_availability_exception" ADD CONSTRAINT "doctor_availability_exception_availability_id_doctor_availability_id_fk" FOREIGN KEY ("availability_id") REFERENCES "public"."doctor_availability"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "doctor_availability_exception_whole_day_unique" ON "doctor_availability_exception" USING btree ("doctor_id","exception_date") WHERE "doctor_availability_exception"."availability_id" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "doctor_availability_exception_session_unique" ON "doctor_availability_exception" USING btree ("doctor_id","exception_date","availability_id") WHERE "doctor_availability_exception"."availability_id" is not null;

@@ -1,11 +1,12 @@
 import { and, asc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { appointmentActions } from "@/lib/audit/actions/appointment";
 import { db } from "@/lib/db";
-import { colomboNow, isClinicDateOpen } from "@/lib/clinic-time";
+import { clinicDayOfWeek, colomboNow, isClinicDateOpen } from "@/lib/clinic-time";
 import { appointment } from "@/lib/db/schema/appointment";
 import { user } from "@/lib/db/schema/auth";
 import { doctor } from "@/lib/db/schema/doctor";
 import { doctorAvailability } from "@/lib/db/schema/doctor-availability";
+import { doctorAvailabilityException } from "@/lib/db/schema/doctor-availability-exception";
 import { patient } from "@/lib/db/schema/patient";
 import { specialty } from "@/lib/db/schema/specialty";
 import { queueEntry } from "@/lib/db/schema/queue-entry";
@@ -71,8 +72,7 @@ export async function bookAppointment(
   }
 
   const { doctorId, patientId, date, sessionId, expectedSession } = input.data;
-  // UTC arithmetic determines the weekday of the date label, independent of host TZ.
-  const dayOfWeek = new Date(`${date}T00:00:00.000Z`).getUTCDay();
+  const dayOfWeek = clinicDayOfWeek(date);
 
   try {
     return await db.transaction(
@@ -121,6 +121,27 @@ export async function bookAppointment(
           return failure("DOCTOR_INACTIVE", "Doctor is currently inactive");
         }
 
+        const exceptions = await tx
+          .select({ sessionId: doctorAvailabilityException.availabilityId })
+          .from(doctorAvailabilityException)
+          .where(
+            and(
+              eq(doctorAvailabilityException.doctorId, doctorId),
+              eq(doctorAvailabilityException.exceptionDate, date)
+            )
+          );
+        const blocked = new Set(exceptions.map((exception) => exception.sessionId));
+        if (blocked.has(null)) {
+          return failure("DATE_BLOCKED", "The doctor is unavailable on this date.", 409);
+        }
+        if (sessionId && blocked.has(sessionId)) {
+          return failure(
+            "SESSION_BLOCKED",
+            "The doctor is unavailable for this session.",
+            409
+          );
+        }
+
         const sessions = await tx
           .select()
           .from(doctorAvailability)
@@ -132,10 +153,18 @@ export async function bookAppointment(
               sessionId ? eq(doctorAvailability.id, sessionId) : undefined
             )
           );
-        if (sessions.length > 1) {
+        const openSessions = sessions.filter((session) => !blocked.has(session.id));
+        if (openSessions.length > 1) {
           return failure("SESSION_REQUIRED", "Choose a clinic session for this date.");
         }
-        const [availability] = sessions;
+        if (sessions.length > 0 && openSessions.length === 0) {
+          return failure(
+            "SESSION_BLOCKED",
+            "The doctor is unavailable for this session.",
+            409
+          );
+        }
+        const [availability] = openSessions;
         if (!availability?.isActive) {
           return failure(
             "NO_ACTIVE_SESSION",
@@ -312,14 +341,35 @@ export async function getOpenDatesForDoctor(
     )
     .groupBy(appointment.appointmentDate, appointment.availabilityId);
 
+  const exceptions = await db
+    .select({
+      date: doctorAvailabilityException.exceptionDate,
+      sessionId: doctorAvailabilityException.availabilityId,
+    })
+    .from(doctorAvailabilityException)
+    .where(
+      and(
+        eq(doctorAvailabilityException.doctorId, doctorId),
+        gte(doctorAvailabilityException.exceptionDate, bookingWindow.startDate),
+        lte(doctorAvailabilityException.exceptionDate, bookingWindow.endDate)
+      )
+    );
+  const exceptionsByDate = Map.groupBy(exceptions, (exception) => exception.date);
+
   const byWeekday = Map.groupBy(sessions, (session) => session.dayOfWeek);
   const byDate = Map.groupBy(counts, (count) => count.date);
   const dates: OpenDatesResponse["dates"] = [];
   const unavailableDates: OpenDatesResponse["unavailableDates"] = [];
   for (const day of window) {
+    const blocked = new Set(
+      exceptionsByDate.get(day.date)?.map((exception) => exception.sessionId)
+    );
+    if (blocked.has(null)) continue;
     const dayCounts = byDate.get(day.date) ?? [];
-    const daySessions = byWeekday.get(day.dayOfWeek);
-    if (!daySessions) continue;
+    const daySessions = byWeekday
+      .get(day.dayOfWeek)
+      ?.filter((session) => !blocked.has(session.id));
+    if (!daySessions?.length) continue;
     const bookedSessionIds = new Set(
       dayCounts.filter((count) => count.alreadyBooked).map((count) => count.sessionId)
     );

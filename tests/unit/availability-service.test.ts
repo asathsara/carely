@@ -9,7 +9,9 @@ import { auditLog } from "@/lib/db/schema/audit-log";
 import { doctor } from "@/lib/db/schema/doctor";
 import { doctorAvailability } from "@/lib/db/schema/doctor-availability";
 import {
+  addAvailabilityException,
   getDoctorAvailability,
+  removeAvailabilityException,
   saveDoctorAvailability,
 } from "@/lib/services/availability";
 
@@ -63,6 +65,72 @@ function mockSave(rows: unknown[][]) {
 }
 
 beforeEach(() => vi.resetAllMocks());
+
+describe("Blocked dates", () => {
+  it("rejects a block when non-cancelled appointments exist under the doctor lock", async () => {
+    const { where, lock, insert } = mockSave([
+      [{ id: staffDoctor.userId }],
+      [profile],
+      [{ count: 3 }],
+    ]);
+    const date = "2099-12-08";
+
+    await expect(
+      addAvailabilityException(staffDoctor, staffDoctor.userId, date)
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      code: "DATE_HAS_BOOKINGS",
+      count: 3,
+      message: "3 appointments exist on this date. Cancel them first.",
+    });
+    expect(lock.mock.calls).toEqual([["update"], ["update", { of: doctor }]]);
+    const query = new PgDialect().sqlToQuery(where.mock.calls[2][0]);
+    expect(query.params).toEqual([profile.id, date, "cancelled"]);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("checks only the chosen session and unattributed legacy bookings for a session block", async () => {
+    const { where, insert } = mockSave([
+      [{ id: staffDoctor.userId }],
+      [profile],
+      [stored],
+      [{ count: 1 }],
+    ]);
+    const date = "2099-12-08";
+
+    await expect(
+      addAvailabilityException(
+        staffDoctor,
+        staffDoctor.userId,
+        date,
+        undefined,
+        stored.id
+      )
+    ).rejects.toMatchObject({ statusCode: 409, code: "SESSION_HAS_BOOKINGS", count: 1 });
+    const dialect = new PgDialect();
+    const sessionQuery = dialect.sqlToQuery(where.mock.calls[2][0]);
+    expect(sessionQuery.params).toEqual([stored.id, profile.id, 2, true]);
+    const bookingQuery = dialect.sqlToQuery(where.mock.calls[3][0]);
+    expect(bookingQuery.params).toEqual([profile.id, date, "cancelled", stored.id]);
+    expect(bookingQuery.sql).toContain('"appointment"."availability_id" is null');
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("deletes only the matching date and session scope", async () => {
+    const selection = mockSelect([[{ id: staffDoctor.userId }], [profile]]);
+    const where = vi.fn<(condition: SQL) => void>();
+    db.transaction.mockImplementation(async (run) =>
+      run({ select: selection.select, delete: () => ({ where }) })
+    );
+    const date = "2099-12-08";
+
+    await removeAvailabilityException(staffDoctor, staffDoctor.userId, date, stored.id);
+
+    const query = new PgDialect().sqlToQuery(where.mock.calls[0][0]);
+    expect(query.params).toEqual([profile.id, date, stored.id]);
+    expect(query.sql).toContain('"doctor_availability_exception"."availability_id" = $3');
+  });
+});
 
 describe("Availability service", () => {
   it("reads the schedule using the selected user and resolved doctor profile", async () => {

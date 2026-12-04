@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { AuthError, requireRole } from "@/lib/auth-guard";
+import { isSameOrigin } from "@/lib/request-origin";
 import { BookingServiceError } from "@/lib/services/booking";
 
 export const appointmentHeaders = { "Cache-Control": "no-store" };
@@ -9,8 +10,7 @@ export async function requireAppointmentSession(
   request: Request,
   roles = ["patient", "receptionist", "admin"]
 ) {
-  const origin = request.headers.get("Origin");
-  if (request.method !== "GET" && origin && origin !== new URL(request.url).origin) {
+  if (request.method !== "GET" && !isSameOrigin(request)) {
     throw new AuthError("Cross-origin appointment changes are not allowed.", 403);
   }
   const session = await requireRole(roles, request.headers);

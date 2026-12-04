@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { AuthError, requireRole } from "@/lib/auth-guard";
+import { isSameOrigin } from "@/lib/request-origin";
 import {
   clinicalNoteEncounterParamsSchema,
   createClinicalNoteSchema,
@@ -17,8 +18,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin) {
+    if (!isSameOrigin(request)) {
       return NextResponse.json(
         { error: "Cross-origin clinical note changes are not allowed." },
         { status: 403, headers }

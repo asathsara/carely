@@ -1,6 +1,6 @@
 # Docker deployment (SCRUM-173)
 
-A container build and fresh installation remain **unverified**. Use the fresh-install checklist below to record the result for SCRUM-173.
+The Alpine app image, database migrations, and service startup have been verified on Docker Desktop with a fresh demo database. Use the checklist below when verifying another installation.
 
 ## Configuration
 
@@ -29,7 +29,7 @@ docker compose --env-file .env.docker ps -a
 
 The startup sequence waits for PostgreSQL's health check, runs the migration service to successful completion, then starts Next.js. The app image uses Next's standalone output as a non-root user and includes public/static assets and the email templates read at runtime. Database tools run in the separate `tooling` build target, not in the serving container.
 
-The administrator command is explicit and can be repeated without replacing existing accounts. There is no sample-data seed. A fresh database starts with the five specialties from the historical migration and an empty medicine catalogue, stock and visit reasons. Add medicines and batches through the pharmacy workspace and visit reasons through admin configuration. Existing database volumes retain their original credentials; changing the env file does not reset the database role password.
+The administrator command is explicit and can be repeated without replacing existing accounts. A fresh database starts with the five specialties from the historical migration and an empty medicine catalogue, stock and visit reasons. Existing database volumes retain their original credentials; changing the env file does not reset the database role password.
 
 The usual `up` command includes the migration dependency. To explicitly rerun pending migrations:
 
@@ -49,7 +49,18 @@ Stop services while retaining the database volume:
 docker compose --env-file .env.docker down
 ```
 
-## Fresh-install evidence still required
+## Local demo and live queue
+
+Use a separate `.env.docker.demo` copied from `.env.docker.example`. Set `COMPOSE_PROJECT_NAME=carely-demo`, `POSTGRES_DB=carely_demo`, `APP_PORT=3001`, `BETTER_AUTH_URL=http://localhost:3001`, `POSTGRES_PORT=5433`, `SMTP_TEST_PORT=1026`, and `MAILPIT_PORT=8026`. Keep the Mailpit SMTP settings and `ADMIN_EMAIL=admin@carely.local`. Generate separate values for `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `ADMIN_PASSWORD`, and `DEMO_PASSWORD`. The fictional staff and patients share `DEMO_PASSWORD`.
+
+```powershell
+docker compose -p carely-demo --env-file .env.docker.demo up -d --build --wait app
+docker compose -p carely-demo --env-file .env.docker.demo run --rm --build seed-demo
+```
+
+The seed signs in as admin to invite staff, verifies patient signups through Mailpit, and gives today's clinic a mix of booked, checked-in, and completed visits. Log in as `reception@example.test` and select **Dr Maya Perera** under **Queue Management**. Use `patient3@example.test`, `patient4@example.test`, or `patient5@example.test` to view their own live queue in a separate browser session. `patient6@example.test` has a booking with **Dr Ravi Silva** awaiting check-in. `patient1@example.test` and `patient2@example.test` have completed visits with synthetic prescriptions. The demo uses the clinic date in `Asia/Colombo`. Run `seed-demo` again on a new clinic date to populate that day's queue.
+
+## Fresh-install checklist
 
 Use a distinct `COMPOSE_PROJECT_NAME` such as `carely-fresh-check` and unoccupied host ports in a separate ignored env file. This creates a new named volume without touching an existing deployment. Repeat the install commands with that env file, then record:
 
@@ -67,4 +78,4 @@ Reference: startup conditions follow the [Docker Compose startup-order documenta
 
 ## Local checks and deployment status
 
-The local Next.js production build generated standalone output. The Linux image, service startup, migrations in Compose, and fresh-install journey still require verification. Next.js 16.4.6 addresses the security advisories affecting the previously pinned version, 16.4.0.
+The Next.js production build generates standalone output for the Node 24 Alpine runtime. Next.js 16.4.6 addresses the security advisories affecting the previously pinned version, 16.4.0.

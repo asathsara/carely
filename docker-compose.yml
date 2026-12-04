@@ -11,10 +11,11 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
       timeout: 5s
       retries: 12
+      start_period: 120s
 
   mailpit:
     image: axllent/mailpit:v1.23.1
@@ -80,6 +81,23 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    restart: "no"
+
+  seed-demo:
+    profiles: [demo]
+    build:
+      context: .
+      target: tooling
+    environment:
+      <<: *app_environment
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    command: [node, scripts/seed-demo.mjs]
+    depends_on:
+      app:
+        condition: service_healthy
     restart: "no"
 
 volumes:

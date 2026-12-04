@@ -43,17 +43,20 @@ function prepare(
     alreadyBooked = false,
     role = "patient",
     sessions = [clinicSession],
+    blockedSessions = [],
   }: {
     lastNumber?: number;
     alreadyBooked?: boolean;
     role?: string;
     sessions?: (typeof clinicSession)[];
+    blockedSessions?: (string | null)[];
   } = {}
 ) {
   const rows = [
     [{ role, banned: false }],
     [{ userId: input.actor.userId }],
     [{ isActive: true, banned: false, role: "doctor", consultationFee: "1000.00" }],
+    blockedSessions.map((sessionId) => ({ sessionId })),
     sessions,
     [{ alreadyBooked, activeCount, lastNumber }],
   ];
@@ -82,6 +85,37 @@ function prepare(
 }
 beforeEach(() => vi.resetAllMocks());
 describe("Booking capacity", () => {
+  it("rejects a booking when the date has been blocked since discovery", async () => {
+    const { insert } = prepare(0, { blockedSessions: [null] });
+    await expect(bookAppointment(input)).resolves.toMatchObject({
+      success: false,
+      statusCode: 409,
+      code: "DATE_BLOCKED",
+    });
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("rejects a blocked session while allowing a different session on the date", async () => {
+    const { insert } = prepare(0, { blockedSessions: [clinicSession.id] });
+    await expect(
+      bookAppointment({ ...input, sessionId: clinicSession.id })
+    ).resolves.toMatchObject({
+      success: false,
+      statusCode: 409,
+      code: "SESSION_BLOCKED",
+    });
+    expect(insert).not.toHaveBeenCalled();
+
+    const { values } = prepare(0, {
+      blockedSessions: [clinicSession.id],
+      sessions: [clinicSession, laterSession],
+    });
+    await expect(bookAppointment(input)).resolves.toMatchObject({ success: true });
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({ availabilityId: laterSession.id })
+    );
+  });
+
   it("books an available place with the next appointment number", async () => {
     const { insert, values } = prepare(1);
     const result = await bookAppointment(input);
@@ -127,8 +161,8 @@ describe("Booking capacity", () => {
       })
     );
     const dialect = new PgDialect();
-    expect(dialect.sqlToQuery(where.mock.calls[3][0]).params).toContain(laterSession.id);
-    const { activeCount, alreadyBooked, lastNumber } = selections.mock.calls[4][0];
+    expect(dialect.sqlToQuery(where.mock.calls[4][0]).params).toContain(laterSession.id);
+    const { activeCount, alreadyBooked, lastNumber } = selections.mock.calls[5][0];
     expect(dialect.sqlToQuery(activeCount)).toMatchObject({
       params: [laterSession.id],
     });
@@ -187,6 +221,51 @@ describe("Booking capacity", () => {
 });
 
 describe("Daily clinic sessions", () => {
+  it("hides the blocked date while keeping the next recurring session", async () => {
+    const rows = [
+      [
+        {
+          isActive: true,
+          banned: false,
+          role: "doctor",
+          name: "Dr. Test",
+          specialtyName: null,
+        },
+      ],
+      [clinicSession, laterSession],
+      [],
+      [{ date: input.date, sessionId: null }],
+    ];
+    mockDiscovery(rows);
+
+    const result = await getOpenDatesForDoctor(input.doctorId);
+    expect(result.dates.map(({ date }) => date)).toEqual(["2026-11-24", "2026-11-24"]);
+    expect(result.unavailableDates.some(({ date }) => date === input.date)).toBe(false);
+  });
+
+  it("keeps the other session bookable on a partially blocked date", async () => {
+    mockDiscovery([
+      [
+        {
+          isActive: true,
+          banned: false,
+          role: "doctor",
+          name: "Dr. Test",
+          specialtyName: null,
+        },
+      ],
+      [clinicSession, laterSession],
+      [],
+      [{ date: input.date, sessionId: clinicSession.id }],
+    ]);
+
+    const result = await getOpenDatesForDoctor(input.doctorId);
+    expect(result.dates.filter(({ date }) => date === input.date)).toMatchObject([
+      { sessionId: laterSession.id, availableCount: 2 },
+    ]);
+    expect(result.dates.filter(({ date }) => date === "2026-11-24")).toHaveLength(2);
+  });
+
   it("accepts adjoining sessions, rejects overlaps and lets doctors disable a session", () => {
     const first = {
       dayOfWeek: 2,
@@ -236,18 +315,7 @@ describe("Daily clinic sessions", () => {
           },
         ],
       ];
-      mocks.select.mockImplementation(() => {
-        const query = Object.assign(Promise.resolve(rows.shift() ?? []), {
-          from: () => query,
-          where: () => query,
-          limit: () => query,
-          innerJoin: () => query,
-          leftJoin: () => query,
-          orderBy: () => query,
-          groupBy: () => query,
-        });
-        return query;
-      });
+      mockDiscovery(rows);
 
       const result = await getOpenDatesForDoctor(input.doctorId, {
         patientId: input.patientId,
@@ -259,6 +327,21 @@ describe("Daily clinic sessions", () => {
     }
   );
 });
+
+function mockDiscovery(rows: unknown[][]) {
+  mocks.select.mockImplementation(() => {
+    const query = Object.assign(Promise.resolve(rows.shift() ?? []), {
+      from: () => query,
+      where: () => query,
+      limit: () => query,
+      innerJoin: () => query,
+      leftJoin: () => query,
+      orderBy: () => query,
+      groupBy: () => query,
+    });
+    return query;
+  });
+}
 
 describe("Appointment cancellation", () => {
   const appointmentId = "44444444-4444-4444-8444-444444444444";
