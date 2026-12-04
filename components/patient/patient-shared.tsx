@@ -31,27 +31,6 @@ export function StatusBadge({
   );
 }
 
-function InitialAvatar({
-  children,
-  large = false,
-}: {
-  children: ReactNode;
-  large?: boolean;
-}) {
-  return (
-    <span
-      className={cn(
-        "bg-secondary text-primary grid shrink-0 place-items-center font-bold",
-        large
-          ? "size-12 rounded-full text-base sm:size-14 sm:text-lg"
-          : "size-8 rounded-lg text-xs"
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
 export function FactCard({
   label,
   value,
@@ -71,29 +50,9 @@ export function FactCard({
       <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
         {label}
       </p>
-      <p className="text-foreground mt-1.5 text-xs font-semibold break-words sm:text-sm">
+      <p className="text-foreground mt-1.5 text-xs font-semibold wrap-break-word sm:text-sm">
         {value}
       </p>
-    </div>
-  );
-}
-
-export function StepGuide({
-  number,
-  title,
-  copy,
-}: {
-  number: string;
-  title: string;
-  copy: string;
-}) {
-  return (
-    <div className="flex gap-3">
-      <InitialAvatar>{number}</InitialAvatar>
-      <div>
-        <p className="text-foreground text-sm font-semibold">{title}</p>
-        <p className="text-muted-foreground mt-1 text-xs leading-relaxed">{copy}</p>
-      </div>
     </div>
   );
 }

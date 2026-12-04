@@ -1,9 +1,9 @@
-import Image from "next/image";
+import { CalendarDays } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
-import { Card } from "@/components/ui/card";
 import { QueueStatus } from "@/components/patient/queue-status";
-import { StepGuide } from "@/components/patient/patient-shared";
+import { buttonVariants } from "@/components/ui/button";
 import { PageTitle } from "@/components/workspace/workspace-ui";
 import { LoadingRows } from "@/components/workspace/loading-skeleton";
 import { getHospitalContact } from "@/lib/services/settings";
@@ -17,67 +17,42 @@ async function PatientQueueContent() {
     getHospitalContact(),
   ]);
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2.1fr)_minmax(0,1fr)]">
-      <Card className="min-w-0 p-5 sm:p-6">
-        <QueueStatus appointment={appointments.find((item) => item.isUpcoming)} />
-      </Card>
-      <Card className="min-w-0 p-5 sm:p-6">
-        <h2 className="font-semibold">What to do now</h2>
-        <div className="mt-5 space-y-6">
-          <StepGuide
-            number="01"
-            title="Go to reception"
-            copy="Give reception your patient number when you check in."
-          />
-          <StepGuide
-            number="02"
-            title="Check your status"
-            copy="This view refreshes every 30 seconds. Use Refresh now to check again."
-          />
-          <StepGuide
-            number="03"
-            title="After check-in"
-            copy="Stay nearby, watch your token, and follow reception instructions when called."
-          />
-        </div>
-        <div className="bg-carely-surface mt-6 rounded-xl border p-4">
-          <h3 className="text-sm font-semibold">Need assistance?</h3>
-          <p className="text-muted-foreground mt-2 text-sm">
-            Contact reception if you miss your turn or need help checking in.
-          </p>
-          {hospital.phone && (
-            <a
-              className="text-primary mt-3 inline-block text-sm font-semibold"
-              href={"tel:" + hospital.phone.replace(/[^+0-9]/g, "")}
-            >
-              {hospital.phone}
-            </a>
-          )}
-        </div>
-      </Card>
+    <div className="space-y-4">
+      <QueueStatus appointment={appointments.find((item) => item.isUpcoming)} />
+      <p className="bg-carely-surface text-muted-foreground rounded-lg border px-4 py-3 text-sm">
+        Contact reception if you miss your turn or need help checking in.
+        {hospital.phone && (
+          <a
+            className="text-primary ml-2 inline-block font-semibold underline-offset-4 hover:underline"
+            href={"tel:" + hospital.phone.replace(/[^+0-9]/g, "")}
+          >
+            {hospital.phone}
+          </a>
+        )}
+      </p>
     </div>
   );
 }
 
 export default function PatientQueuePage() {
   return (
-    <>
+    <div className="max-w-3xl">
       <PageTitle
         title="Live queue"
-        description="Review your next appointment and check in with reception when you arrive."
+        description="See your check-in status and where to go next."
         action={
-          <Image
-            src="/images/live-queue.svg"
-            alt="Carely queue assistant"
-            width={74}
-            height={100}
-            priority
-          />
+          <Link
+            href="/patient/appointments"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            <CalendarDays aria-hidden="true" />
+            My appointments
+          </Link>
         }
       />
       <Suspense fallback={<LoadingRows label="Loading your visit…" count={2} />}>
         <PatientQueueContent />
       </Suspense>
-    </>
+    </div>
   );
 }
