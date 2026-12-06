@@ -141,13 +141,13 @@ export function IntakeWorkspace({
         action={
           <Button
             variant="outline"
-            disabled={pending || navigating}
+            disabled={pending || navigating || poll.refreshing}
             onClick={() => {
               void poll.refresh();
               if (initialError) router.refresh();
             }}
           >
-            Refresh queue
+            {poll.refreshing ? "Refreshing…" : "Refresh queue"}
           </Button>
         }
       />

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -109,13 +109,11 @@ function MedicineBatches({
   );
 }
 
-export function StockEditor() {
+export function StockEditor({ medicineId }: { medicineId: string }) {
   const { data, loading, error, refresh } = useMedicineCatalogue();
-  const searchParams = useSearchParams();
   const router = useRouter();
   const [changingMedicine, startMedicineChange] = useTransition();
-  const requestedId = searchParams.get("medicine");
-  const medicine = data?.medicines.find((item) => item.id === requestedId);
+  const medicine = data?.medicines.find((item) => item.id === medicineId);
 
   if (loading) return <StockEditorSkeleton />;
 
@@ -129,7 +127,7 @@ export function StockEditor() {
           </Button>
         </p>
       )}
-      {data && !error && requestedId !== null && !medicine && (
+      {data && !error && !medicine && (
         <p role="alert" className="text-destructive text-sm">
           This link points to a medicine that could not be found.
           {data.medicines.length > 0 && " Select a medicine to continue."}
@@ -140,7 +138,10 @@ export function StockEditor() {
           title="No medicines available to stock"
           description="Add a medicine to the catalogue before receiving stock."
           action={
-            <Link href="/pharmacy" className={buttonVariants({ variant: "outline" })}>
+            <Link
+              href="/pharmacy/inventory"
+              className={buttonVariants({ variant: "outline" })}
+            >
               Open inventory
             </Link>
           }
@@ -164,7 +165,7 @@ export function StockEditor() {
             onValueChange={(id) => {
               if (!id) return;
               startMedicineChange(() => {
-                router.replace(`/pharmacy/stock?medicine=${encodeURIComponent(id)}`, {
+                router.replace(`/pharmacy/inventory/${encodeURIComponent(id)}/stock`, {
                   scroll: false,
                 });
               });
