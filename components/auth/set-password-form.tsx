@@ -100,7 +100,8 @@ export function SetPasswordForm() {
           role="alert"
           className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800"
         >
-          Warning: No activation token detected in URL. Please click the link directly from your invitation email.
+          Warning: No activation token detected in URL. Please click the link directly
+          from your invitation email.
         </div>
       )}
 
@@ -160,21 +161,13 @@ export function SetPasswordForm() {
         />
       </div>
 
-      <Button
-        type="submit"
-        fullWidth
-        disabled={isSubmitting || !token}
-        className="mt-2"
-      >
+      <Button type="submit" fullWidth disabled={isSubmitting || !token} className="mt-2">
         <KeyRound className="mr-2 h-4 w-4" />
         {isSubmitting ? "Setting Password..." : "Activate Account & Set Password"}
       </Button>
 
       <div className="text-center text-xs">
-        <Link
-          href="/login"
-          className="text-slate-600 hover:text-slate-900 underline"
-        >
+        <Link href="/login" className="text-slate-600 underline hover:text-slate-900">
           Back to Sign In
         </Link>
       </div>

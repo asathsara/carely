@@ -11,14 +11,14 @@ This guide describes the live application. See [deployment](deployment.md) for s
 
 ## Doctor availability and booking
 
-| Screen or API | Behavior |
-| --- | --- |
-| `/doctor/availability` and `GET/POST /api/doctor/availability` | Doctors view and update their own weekly sessions. Each day starts with one row, and doctors can add more sessions. A write updates only submitted sessions. Disable a session with `isActive: false`. |
-| `/patient/book` and `GET /api/patient/doctor-finder?reasonId=…` | Search for a doctor and choose a date, or browse by visit reason. The reason-based finder lists active doctors in the mapped specialty, ordered by earliest open clinic date. |
-| `GET /api/appointments/open-dates?doctorId=…` | Returns bookable sessions for today and the following 13 calendar days in `Asia/Colombo`. Sessions the patient has already booked are omitted. Reception staff can include `patientId` to check availability for the selected patient. |
-| `GET/POST /api/patient/appointments` | Lists the signed-in patient's appointments or books with `doctorId` and `date`. Both doctor discovery paths use the same booking request. The server resolves the patient and actor. |
-| `/reception/channeling` and `POST /api/reception/appointments` | Staff can select an existing patient, including a walk-in, and book an open clinic date. The request includes `patientId`, `doctorId`, and `date`. |
-| `POST /api/appointments/:id/cancel` | Patients can cancel their own bookings. Receptionists and admins can cancel for a patient. The service rejects past, checked-in, and completed visits. |
+| Screen or API                                                   | Behavior                                                                                                                                                                                                                               |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/doctor/availability` and `GET/POST /api/doctor/availability`  | Doctors view and update their own weekly sessions. Each day starts with one row, and doctors can add more sessions. A write updates only submitted sessions. Disable a session with `isActive: false`.                                 |
+| `/patient/book` and `GET /api/patient/doctor-finder?reasonId=…` | Search for a doctor and choose a date, or browse by visit reason. The reason-based finder lists active doctors in the mapped specialty, ordered by earliest open clinic date.                                                          |
+| `GET /api/appointments/open-dates?doctorId=…`                   | Returns bookable sessions for today and the following 13 calendar days in `Asia/Colombo`. Sessions the patient has already booked are omitted. Reception staff can include `patientId` to check availability for the selected patient. |
+| `GET/POST /api/patient/appointments`                            | Lists the signed-in patient's appointments or books with `doctorId` and `date`. Both doctor discovery paths use the same booking request. The server resolves the patient and actor.                                                   |
+| `/reception/channeling` and `POST /api/reception/appointments`  | Staff can select an existing patient, including a walk-in, and book an open clinic date. The request includes `patientId`, `doctorId`, and `date`.                                                                                     |
+| `POST /api/appointments/:id/cancel`                             | Patients can cancel their own bookings. Receptionists and admins can cancel for a patient. The service rejects past, checked-in, and completed visits.                                                                                 |
 
 Enabled sessions on the same weekday cannot overlap. Each has its own capacity. Patient and reception bookings select a session and store its hours with the appointment. Appointment numbers start at 1 for each session on each date. Previously issued numbers are preserved.
 
@@ -40,16 +40,16 @@ The [queue schema](../lib/schemas/queue.ts) defines allowed transitions. The [qu
 
 Clinical writes use the shared appointment → encounter → queue lock order.
 
-| Screen or API | Behavior |
-| --- | --- |
-| `/nurse/vitals` and `GET /api/nurse/queue` | Shows today's waiting visits. The selected visit can be opened with an `encounterId` in the URL. |
-| `POST /api/encounters/:id/intake` | Validates `vitals`, `complaint`, and `preliminaryNote`. It saves the measurements and observations, advances the queue, and records audit events in one transaction. |
-| `/doctor` and `GET /api/doctor/queue` | Shows the active doctor's own checked-in appointments for today. |
-| `POST /api/doctor/queue/:entryId/open` | Only the treating doctor can open a visit routed directly to the doctor or a visit with completed nurse intake. The request body can be empty or `{}`. |
-| `GET /api/doctor/visits/:queueEntryId` | Returns the treating doctor's authorized view of intake, vitals, and clinical notes. |
-| `POST /api/encounters/:id/notes` and `POST /api/encounters/:id/prescriptions` | Saves a clinical note or prescription while the encounter is writable by the treating doctor. |
-| `POST /api/encounters/:id/complete` | Requires a visit note and completes the encounter and queue entry in one transaction. The signed-in patient can read the visit notes after completion. |
-| `/doctor/patients` and `GET /api/doctor/patients/:patientId/history` | The page lists patients in the doctor's care. Completed visit history includes recorded vitals, notes, and prescriptions. |
+| Screen or API                                                                 | Behavior                                                                                                                                                             |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/nurse/vitals` and `GET /api/nurse/queue`                                    | Shows today's waiting visits. The selected visit can be opened with an `encounterId` in the URL.                                                                     |
+| `POST /api/encounters/:id/intake`                                             | Validates `vitals`, `complaint`, and `preliminaryNote`. It saves the measurements and observations, advances the queue, and records audit events in one transaction. |
+| `/doctor` and `GET /api/doctor/queue`                                         | Shows the active doctor's own checked-in appointments for today.                                                                                                     |
+| `POST /api/doctor/queue/:entryId/open`                                        | Only the treating doctor can open a visit routed directly to the doctor or a visit with completed nurse intake. The request body can be empty or `{}`.               |
+| `GET /api/doctor/visits/:queueEntryId`                                        | Returns the treating doctor's authorized view of intake, vitals, and clinical notes.                                                                                 |
+| `POST /api/encounters/:id/notes` and `POST /api/encounters/:id/prescriptions` | Saves a clinical note or prescription while the encounter is writable by the treating doctor.                                                                        |
+| `POST /api/encounters/:id/complete`                                           | Requires a visit note and completes the encounter and queue entry in one transaction. The signed-in patient can read the visit notes after completion.               |
+| `/doctor/patients` and `GET /api/doctor/patients/:patientId/history`          | The page lists patients in the doctor's care. Completed visit history includes recorded vitals, notes, and prescriptions.                                            |
 
 A nurse can record vitals, add a preliminary note, or hand off the visit with both sections blank. The [intake schema](../lib/schemas/intake.ts) validates entered measurements, including paired blood-pressure values. After handoff, a nurse can reload their own same-day receipt, which shows only the encounter ID and recorded time. The doctor workspace covers consultation and the later clinical workflow.
 
@@ -63,13 +63,13 @@ A nurse can record vitals, add a preliminary note, or hand off the visit with bo
 
 ## Administration
 
-| Screen | Data and actions |
-| --- | --- |
-| `/admin` | Shows active staff, doctors scheduled today, live queues with unfinished entries, and recent audit events. |
-| `/admin/staff` | Manages staff accounts, roles, activation, and invitations through the admin staff API. |
-| `/admin/settings` | Uses `GET/PUT /api/admin/settings` for the hospital name, address, phone, and email. The shared UI reads the saved hospital details. |
-| `/admin/doctor-finder` | Manages visit reasons and their specialty mappings. Specialties and doctor reassignment use the admin specialty and doctor routes. |
-| `/admin/audit` | Uses `GET /api/admin/audit` for read-only event history with user, action, date filters, and pagination. CSV export contains the current page. |
+| Screen                 | Data and actions                                                                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/admin`               | Shows active staff, doctors scheduled today, live queues with unfinished entries, and recent audit events.                                     |
+| `/admin/staff`         | Manages staff accounts, roles, activation, and invitations through the admin staff API.                                                        |
+| `/admin/settings`      | Uses `GET/PUT /api/admin/settings` for the hospital name, address, phone, and email. The shared UI reads the saved hospital details.           |
+| `/admin/doctor-finder` | Manages visit reasons and their specialty mappings. Specialties and doctor reassignment use the admin specialty and doctor routes.             |
+| `/admin/audit`         | Uses `GET /api/admin/audit` for read-only event history with user, action, date filters, and pagination. CSV export contains the current page. |
 
 ## Manual release walkthrough
 

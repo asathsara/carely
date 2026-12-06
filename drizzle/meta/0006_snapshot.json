@@ -139,12 +139,8 @@
           "name": "appointment_patient_id_patient_id_fk",
           "tableFrom": "appointment",
           "tableTo": "patient",
-          "columnsFrom": [
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["patient_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -152,12 +148,8 @@
           "name": "appointment_doctor_id_doctor_id_fk",
           "tableFrom": "appointment",
           "tableTo": "doctor",
-          "columnsFrom": [
-            "doctor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["doctor_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -165,12 +157,8 @@
           "name": "appointment_visit_reason_id_visit_reason_id_fk",
           "tableFrom": "appointment",
           "tableTo": "visit_reason",
-          "columnsFrom": [
-            "visit_reason_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["visit_reason_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -178,12 +166,8 @@
           "name": "appointment_booked_by_user_id_fk",
           "tableFrom": "appointment",
           "tableTo": "user",
-          "columnsFrom": [
-            "booked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["booked_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -191,12 +175,8 @@
           "name": "appointment_cancelled_by_user_id_fk",
           "tableFrom": "appointment",
           "tableTo": "user",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -204,12 +184,8 @@
           "name": "appointment_received_by_user_id_fk",
           "tableFrom": "appointment",
           "tableTo": "user",
-          "columnsFrom": [
-            "received_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["received_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -219,11 +195,7 @@
         "appointment_doctor_date_no_unique": {
           "name": "appointment_doctor_date_no_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "doctor_id",
-            "appointment_date",
-            "appointment_no"
-          ]
+          "columns": ["doctor_id", "appointment_date", "appointment_no"]
         }
       },
       "policies": {},
@@ -335,12 +307,8 @@
           "name": "audit_log_user_id_user_id_fk",
           "tableFrom": "audit_log",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -442,12 +410,8 @@
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -525,12 +489,8 @@
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -540,9 +500,7 @@
         "session_token_unique": {
           "name": "session_token_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -638,9 +596,7 @@
         "user_email_unique": {
           "name": "user_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -776,12 +732,8 @@
           "name": "clinical_note_encounter_id_encounter_id_fk",
           "tableFrom": "clinical_note",
           "tableTo": "encounter",
-          "columnsFrom": [
-            "encounter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["encounter_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -789,12 +741,8 @@
           "name": "clinical_note_author_id_user_id_fk",
           "tableFrom": "clinical_note",
           "tableTo": "user",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -842,12 +790,8 @@
           "name": "dispense_record_prescription_id_prescription_id_fk",
           "tableFrom": "dispense_record",
           "tableTo": "prescription",
-          "columnsFrom": [
-            "prescription_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["prescription_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -855,12 +799,8 @@
           "name": "dispense_record_dispensed_by_user_id_fk",
           "tableFrom": "dispense_record",
           "tableTo": "user",
-          "columnsFrom": [
-            "dispensed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["dispensed_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -926,12 +866,8 @@
           "name": "doctor_availability_doctor_id_doctor_id_fk",
           "tableFrom": "doctor_availability",
           "tableTo": "doctor",
-          "columnsFrom": [
-            "doctor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["doctor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -941,10 +877,7 @@
         "doctor_availability_doctor_day_unique": {
           "name": "doctor_availability_doctor_day_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "doctor_id",
-            "day_of_week"
-          ]
+          "columns": ["doctor_id", "day_of_week"]
         }
       },
       "policies": {},
@@ -1006,12 +939,8 @@
           "name": "doctor_user_id_user_id_fk",
           "tableFrom": "doctor",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1019,12 +948,8 @@
           "name": "doctor_specialty_id_specialty_id_fk",
           "tableFrom": "doctor",
           "tableTo": "specialty",
-          "columnsFrom": [
-            "specialty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["specialty_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1034,9 +959,7 @@
         "doctor_user_id_unique": {
           "name": "doctor_user_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id"
-          ]
+          "columns": ["user_id"]
         }
       },
       "policies": {},
@@ -1136,12 +1059,8 @@
           "name": "encounter_patient_id_patient_id_fk",
           "tableFrom": "encounter",
           "tableTo": "patient",
-          "columnsFrom": [
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["patient_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1149,12 +1068,8 @@
           "name": "encounter_doctor_id_doctor_id_fk",
           "tableFrom": "encounter",
           "tableTo": "doctor",
-          "columnsFrom": [
-            "doctor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["doctor_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1162,12 +1077,8 @@
           "name": "encounter_appointment_id_appointment_id_fk",
           "tableFrom": "encounter",
           "tableTo": "appointment",
-          "columnsFrom": [
-            "appointment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["appointment_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1177,9 +1088,7 @@
         "encounter_appointment_id_unique": {
           "name": "encounter_appointment_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "appointment_id"
-          ]
+          "columns": ["appointment_id"]
         }
       },
       "policies": {},
@@ -1374,12 +1283,8 @@
           "name": "patient_user_id_user_id_fk",
           "tableFrom": "patient",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1389,16 +1294,12 @@
         "patient_user_id_unique": {
           "name": "patient_user_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id"
-          ]
+          "columns": ["user_id"]
         },
         "patient_patient_no_unique": {
           "name": "patient_patient_no_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "patient_no"
-          ]
+          "columns": ["patient_no"]
         }
       },
       "policies": {},
@@ -1470,12 +1371,8 @@
           "name": "preliminary_note_encounter_id_encounter_id_fk",
           "tableFrom": "preliminary_note",
           "tableTo": "encounter",
-          "columnsFrom": [
-            "encounter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["encounter_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1483,12 +1380,8 @@
           "name": "preliminary_note_author_id_user_id_fk",
           "tableFrom": "preliminary_note",
           "tableTo": "user",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1581,12 +1474,8 @@
           "name": "prescription_item_prescription_id_prescription_id_fk",
           "tableFrom": "prescription_item",
           "tableTo": "prescription",
-          "columnsFrom": [
-            "prescription_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["prescription_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1594,12 +1483,8 @@
           "name": "prescription_item_medicine_id_medicine_id_fk",
           "tableFrom": "prescription_item",
           "tableTo": "medicine",
-          "columnsFrom": [
-            "medicine_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["medicine_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1686,12 +1571,8 @@
           "name": "prescription_encounter_id_encounter_id_fk",
           "tableFrom": "prescription",
           "tableTo": "encounter",
-          "columnsFrom": [
-            "encounter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["encounter_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1699,12 +1580,8 @@
           "name": "prescription_doctor_id_doctor_id_fk",
           "tableFrom": "prescription",
           "tableTo": "doctor",
-          "columnsFrom": [
-            "doctor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["doctor_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1787,12 +1664,8 @@
           "name": "queue_entry_appointment_id_appointment_id_fk",
           "tableFrom": "queue_entry",
           "tableTo": "appointment",
-          "columnsFrom": [
-            "appointment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["appointment_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1802,9 +1675,7 @@
         "queue_entry_appointment_id_unique": {
           "name": "queue_entry_appointment_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "appointment_id"
-          ]
+          "columns": ["appointment_id"]
         }
       },
       "policies": {},
@@ -1894,12 +1765,8 @@
           "name": "hospital_settings_updated_by_user_id_fk",
           "tableFrom": "hospital_settings",
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1935,9 +1802,7 @@
         "specialty_name_unique": {
           "name": "specialty_name_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "name"
-          ]
+          "columns": ["name"]
         }
       },
       "policies": {},
@@ -1993,12 +1858,8 @@
           "name": "stock_batch_medicine_id_medicine_id_fk",
           "tableFrom": "stock_batch",
           "tableTo": "medicine",
-          "columnsFrom": [
-            "medicine_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["medicine_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2051,12 +1912,8 @@
           "name": "visit_reason_specialty_id_specialty_id_fk",
           "tableFrom": "visit_reason",
           "tableTo": "specialty",
-          "columnsFrom": [
-            "specialty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["specialty_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2066,9 +1923,7 @@
         "visit_reason_name_unique": {
           "name": "visit_reason_name_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "name"
-          ]
+          "columns": ["name"]
         }
       },
       "policies": {},
@@ -2182,12 +2037,8 @@
           "name": "vitals_encounter_id_encounter_id_fk",
           "tableFrom": "vitals",
           "tableTo": "encounter",
-          "columnsFrom": [
-            "encounter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["encounter_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2195,12 +2046,8 @@
           "name": "vitals_recorded_by_user_id_fk",
           "tableFrom": "vitals",
           "tableTo": "user",
-          "columnsFrom": [
-            "recorded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["recorded_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2216,10 +2063,7 @@
     "public.prescription_status": {
       "name": "prescription_status",
       "schema": "public",
-      "values": [
-        "issued",
-        "dispensed"
-      ]
+      "values": ["issued", "dispensed"]
     }
   },
   "schemas": {},

@@ -40,13 +40,19 @@ async function ensureSpecialty(specialtyId: string, tx: DbTransaction) {
     .from(specialty)
     .where(eq(specialty.id, specialtyId))
     .for("key share");
-  if (!selected) throw new ServiceError("Specialty not found.", 404, "SPECIALTY_NOT_FOUND");
+  if (!selected)
+    throw new ServiceError("Specialty not found.", 404, "SPECIALTY_NOT_FOUND");
   return selected;
 }
 
 export async function listVisitReasons() {
   return db
-    .select({ id: visitReason.id, name: visitReason.name, specialtyId: specialty.id, specialtyName: specialty.name })
+    .select({
+      id: visitReason.id,
+      name: visitReason.name,
+      specialtyId: specialty.id,
+      specialtyName: specialty.name,
+    })
     .from(visitReason)
     .innerJoin(specialty, eq(visitReason.specialtyId, specialty.id))
     .orderBy(asc(visitReason.name));
@@ -94,13 +100,19 @@ export async function findDoctorsForReason(reasonId: string) {
     );
 
   const withDates = await Promise.all(
-    doctors.map(async (doctor) => ({ doctor, dates: await getOpenDatesForDoctor(doctor.id) }))
+    doctors.map(async (doctor) => ({
+      doctor,
+      dates: await getOpenDatesForDoctor(doctor.id),
+    }))
   );
   return withDates
     .sort((left, right) => {
       const leftDate = left.dates.dates[0]?.date ?? "9999-12-31";
       const rightDate = right.dates.dates[0]?.date ?? "9999-12-31";
-      return leftDate.localeCompare(rightDate) || left.doctor.name.localeCompare(right.doctor.name);
+      return (
+        leftDate.localeCompare(rightDate) ||
+        left.doctor.name.localeCompare(right.doctor.name)
+      );
     })
     .map(({ doctor }) => doctor);
 }
@@ -115,12 +127,21 @@ export async function createVisitReason(input: VisitReasonInput, actor: Actor) {
       .values(input)
       .returning()
       .catch(handleVisitReasonWriteError);
-    await recordAudit(tx, { actorId: actor.userId, action: adminConfigActions.visitReasonCreated, targetType: "visit_reason", targetId: created.id });
+    await recordAudit(tx, {
+      actorId: actor.userId,
+      action: adminConfigActions.visitReasonCreated,
+      targetType: "visit_reason",
+      targetId: created.id,
+    });
     return { ...created, specialtyName: selectedSpecialty.name };
   });
 }
 
-export async function updateVisitReason(id: string, input: VisitReasonInput, actor: Actor) {
+export async function updateVisitReason(
+  id: string,
+  input: VisitReasonInput,
+  actor: Actor
+) {
   requireAdmin(actor);
   return db.transaction(async (tx) => {
     await assertActiveActor(actor, tx);
@@ -142,7 +163,13 @@ export async function updateVisitReason(id: string, input: VisitReasonInput, act
       ...(current.specialtyId === input.specialtyId ? [] : (["specialtyId"] as const)),
     ];
     if (changedFields.length) {
-      await recordAudit(tx, { actorId: actor.userId, action: adminConfigActions.visitReasonUpdated, targetType: "visit_reason", targetId: id, metadata: { changedFields } });
+      await recordAudit(tx, {
+        actorId: actor.userId,
+        action: adminConfigActions.visitReasonUpdated,
+        targetType: "visit_reason",
+        targetId: id,
+        metadata: { changedFields },
+      });
     }
     return { ...updated, specialtyName: selectedSpecialty.name };
   });
