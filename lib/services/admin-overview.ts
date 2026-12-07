@@ -1,4 +1,4 @@
-import { and, count, countDistinct, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, countDistinct, eq, inArray, ne, sql } from "drizzle-orm";
 import { colomboNow } from "@/lib/clinic-time";
 import { db } from "@/lib/db";
 import { appointment } from "@/lib/db/schema/appointment";
@@ -16,22 +16,37 @@ function portalSignups(date: string, period: "week" | "month") {
   const start = sql`date_trunc(${period}, ${date}::timestamp)`;
   const end = sql`${start} + ${`1 ${period}`}::interval`;
   return sql<number>`count(*) filter (where
-    ${user.createdAt} >= (${start} at time zone 'Asia/Colombo') at time zone 'UTC'
+    ${user.role} = 'patient'
+    and ${user.createdAt} >= (${start} at time zone 'Asia/Colombo') at time zone 'UTC'
     and ${user.createdAt} < ((${end}) at time zone 'Asia/Colombo') at time zone 'UTC'
   )`.mapWith(Number);
 }
 
 export async function getAdminOverview(actor: Actor) {
   if (actor.role !== "admin") throw new ServiceError("Forbidden.", 403, "FORBIDDEN");
-  await assertActiveActor(actor);
   const date = colomboNow().date;
   const dayOfWeek = new Date(`${date}T00:00:00Z`).getUTCDay();
   const activeAccount = sql`coalesce(${user.banned}, false) = false`;
-  const [[staff], [doctors], [queues], [accounts], { entries }] = await Promise.all([
+  const [, [userMetrics], [doctors], [queues], { entries }] = await Promise.all([
+    assertActiveActor(actor),
     db
-      .select({ total: count() })
-      .from(user)
-      .where(and(inArray(user.role, staffRoleEnum.options), activeAccount)),
+      .select({
+        staffCount:
+          sql<number>`count(*) filter (where ${inArray(user.role, staffRoleEnum.options)} and ${activeAccount})`.mapWith(
+            Number
+          ),
+        total:
+          sql<number>`count(*) filter (where ${eq(user.role, "patient")})`.mapWith(
+            Number
+          ),
+        thisWeek: portalSignups(date, "week"),
+        thisMonth: portalSignups(date, "month"),
+        unverified:
+          sql<number>`count(*) filter (where ${eq(user.role, "patient")} and ${user.emailVerified} = false)`.mapWith(
+            Number
+          ),
+      })
+      .from(user),
     db
       .select({ total: countDistinct(doctor.id) })
       .from(doctor)
@@ -57,25 +72,18 @@ export async function getAdminOverview(actor: Actor) {
           ne(queueEntry.status, "completed")
         )
       ),
-    db
-      .select({
-        total: count(),
-        thisWeek: portalSignups(date, "week"),
-        thisMonth: portalSignups(date, "month"),
-        unverified:
-          sql<number>`count(*) filter (where ${user.emailVerified} = false)`.mapWith(
-            Number
-          ),
-      })
-      .from(user)
-      .where(eq(user.role, "patient")),
-    queryAuditLog({ pageSize: "5" }),
+    queryAuditLog({ pageSize: "5", includeTotal: false }),
   ]);
   return {
-    staffCount: staff.total,
+    staffCount: userMetrics.staffCount,
     scheduledDoctors: doctors.total,
     openQueues: queues.total,
-    patientAccounts: accounts,
+    patientAccounts: {
+      total: userMetrics.total,
+      thisWeek: userMetrics.thisWeek,
+      thisMonth: userMetrics.thisMonth,
+      unverified: userMetrics.unverified,
+    },
     entries,
   };
 }

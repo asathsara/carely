@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
-import { connection } from "next/server";
-import { cache } from "react";
+import { cacheTag, revalidateTag } from "next/cache";
 import { DEFAULT_HOSPITAL_NAME } from "@/lib/config/content";
 import { settingsActions } from "@/lib/audit/actions/settings";
 import { db } from "@/lib/db";
@@ -21,15 +20,16 @@ function requireAdmin(actor: Actor) {
 
 const fields = ["hospitalName", "address", "phone", "email"] as const;
 
-export const getHospitalContact = cache(async () => {
-  await connection();
+export async function getHospitalContact() {
+  "use cache";
+  cacheTag("hospital-contact");
   const [row] = await db
     .select({ name: hospitalSettings.hospitalName, phone: hospitalSettings.phone })
     .from(hospitalSettings)
     .where(eq(hospitalSettings.id, 1))
     .limit(1);
   return { name: row?.name ?? DEFAULT_HOSPITAL_NAME, phone: row?.phone ?? null };
-});
+}
 
 export async function getSettings() {
   const [row] = await db
@@ -54,7 +54,7 @@ export async function getSettings() {
 
 export async function updateSettings(input: SettingsInput, actor: Actor) {
   requireAdmin(actor);
-  return db.transaction(async (tx) => {
+  const updated = await db.transaction(async (tx) => {
     await assertActiveActor(actor, tx);
     const [current] = await tx
       .select()
@@ -62,7 +62,7 @@ export async function updateSettings(input: SettingsInput, actor: Actor) {
       .where(eq(hospitalSettings.id, 1))
       .limit(1);
     const changedFields = fields.filter((field) => current?.[field] !== input[field]);
-    const [updated] = await tx
+    const [next] = await tx
       .insert(hospitalSettings)
       .values({ id: 1, ...input, updatedBy: actor.userId, updatedAt: new Date() })
       .onConflictDoUpdate({
@@ -79,6 +79,8 @@ export async function updateSettings(input: SettingsInput, actor: Actor) {
         metadata: { changedFields },
       });
     }
-    return updated;
+    return next;
   });
+  revalidateTag("hospital-contact", { expire: 0 });
+  return updated;
 }

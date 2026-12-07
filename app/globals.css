@@ -109,9 +109,9 @@
 }
 
 @layer utilities {
-  /* Staff Management scrolls inside the workspace main element. */
-  html:has([data-admin-staff-page]),
-  body:has([data-admin-staff-page]) {
+  /* Workspace pages scroll inside the AppShell main element instead of body. */
+  html:has([data-app-shell], [data-admin-staff-page]),
+  body:has([data-app-shell], [data-admin-staff-page]) {
     height: 100dvh;
     min-height: 0;
     overflow: clip;

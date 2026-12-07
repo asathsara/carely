@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Combobox } from "@base-ui/react/combobox";
-import { Check, ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { MedicinePicker, type MedicineOption } from "@/components/doctor/medicine-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select";
@@ -17,19 +18,12 @@ import {
 } from "@/lib/prescription-quantity";
 import {
   createPrescriptionSchema,
+  emptyPrescriptionFormItem,
+  prescriptionFormSchema,
   type PrescriptionCatalogueResponse,
+  type PrescriptionFormItem,
+  type PrescriptionFormValues,
 } from "@/lib/schemas/prescription";
-
-type DraftItem = {
-  id: number;
-  source: "catalogue" | "outside";
-  frequency: string | null;
-  medicine?: MedicineOption | null;
-  dosage?: string;
-  durationDays?: string;
-  quantity?: string;
-  showInstructions?: boolean;
-};
 
 const frequencies = [
   ...fixedPrescriptionSchedules.map(({ value }) => ({ value, label: value })),
@@ -37,99 +31,31 @@ const frequencies = [
   { value: "custom", label: "Custom schedule" },
 ];
 
-type MedicineOption = { value: string; label: string; form: string };
-
-function sameMedicine(option: MedicineOption, selected: MedicineOption) {
-  return option.value === selected.value;
-}
-
-function MedicinePicker({
-  id,
-  options,
-  placeholder,
-  disabled,
-  value,
-  onValueChange,
-}: {
-  id: string;
-  options: MedicineOption[];
-  placeholder: string;
-  disabled: boolean;
-  value: MedicineOption | null;
-  onValueChange: (option: MedicineOption | null) => void;
-}) {
-  return (
-    <Combobox.Root
-      items={options}
-      name={id}
-      disabled={disabled}
-      value={value}
-      onValueChange={onValueChange}
-      required
-      itemToStringLabel={(option) => option.label}
-      itemToStringValue={(option) => option.value}
-      isItemEqualToValue={sameMedicine}
-    >
-      <div className="space-y-1.5">
-        <label htmlFor={id} className="block text-xs font-semibold">
-          Medicine
-        </label>
-        <Combobox.InputGroup className="bg-card focus-within:border-primary focus-within:ring-ring/10 flex min-h-12 items-center gap-2 rounded-lg border px-3.5 focus-within:ring-2">
-          <Combobox.Input
-            id={id}
-            placeholder={placeholder}
-            className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
-          />
-          <Combobox.Trigger
-            type="button"
-            aria-label="Show medicines"
-            className="text-muted-foreground rounded-sm p-1"
-          >
-            <ChevronDown className="size-4" />
-          </Combobox.Trigger>
-        </Combobox.InputGroup>
-      </div>
-      <Combobox.Portal>
-        <Combobox.Positioner sideOffset={6} className="z-50">
-          <Combobox.Popup className="bg-popover text-popover-foreground w-(--anchor-width) max-w-(--available-width) rounded-xl border p-1 shadow-md">
-            <Combobox.Empty className="text-muted-foreground p-3 text-sm">
-              No matching medicines
-            </Combobox.Empty>
-            <Combobox.List className="max-h-(--available-height) overflow-y-auto">
-              {(option: MedicineOption) => (
-                <Combobox.Item
-                  key={option.value}
-                  value={option}
-                  className="data-highlighted:bg-secondary flex cursor-default items-center justify-between gap-2 rounded-lg p-2.5 text-sm"
-                >
-                  {option.label}
-                  <Combobox.ItemIndicator>
-                    <Check className="size-4" />
-                  </Combobox.ItemIndicator>
-                </Combobox.Item>
-              )}
-            </Combobox.List>
-          </Combobox.Popup>
-        </Combobox.Positioner>
-      </Combobox.Portal>
-    </Combobox.Root>
-  );
-}
-
 export function PrescriptionForm({ encounterId }: { encounterId: string }) {
   const [catalogue, setCatalogue] = useState<PrescriptionCatalogueResponse | null>(null);
   const [catalogueError, setCatalogueError] = useState(false);
-  const [items, setItems] = useState<DraftItem[]>([
-    { id: 0, source: "catalogue", frequency: null },
-  ]);
-  const nextItemId = useRef(1);
   const submitting = useRef(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [serverError, setServerError] = useState("");
   const [issued, setIssued] = useState(false);
+
+  const {
+    register,
+    control,
+    watch,
+    setValue,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<PrescriptionFormValues>({
+    resolver: zodResolver(prescriptionFormSchema),
+    defaultValues: { items: [emptyPrescriptionFormItem()] },
+  });
+  const { fields, append, remove } = useFieldArray({ control, name: "items" });
+  const watchedItems = watch("items");
+
   const catalogueLoading = !catalogue && !catalogueError;
-  const needsCatalogue = items.some((item) => item.source === "catalogue");
-  const catalogueOptions =
+  const needsCatalogue = watchedItems.some((item) => item.source === "catalogue");
+  const catalogueOptions: MedicineOption[] =
     catalogue?.medicines.map((medicine) => ({
       value: medicine.id,
       form: medicine.form,
@@ -155,44 +81,46 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
     return () => controller.abort();
   }, []);
 
-  function updateItem(id: number, changes: Partial<Omit<DraftItem, "id">>) {
-    setItems((current) =>
-      current.map((item) => (item.id === id ? { ...item, ...changes } : item))
-    );
+  function syncCalculatedQuantity(index: number, overrides?: Partial<PrescriptionFormItem>) {
+    const current = { ...watchedItems[index], ...overrides };
+    if (current.quantityEdited) return;
+    const calculated = calculateDispenseQuantity({
+      form: current.source === "catalogue" ? current.medicineForm : undefined,
+      dosage: current.dosage,
+      frequency: current.frequency || null,
+      durationDays: Number(current.durationDays),
+    });
+    setValue(`items.${index}.quantity`, calculated !== null ? String(calculated) : "", {
+      shouldValidate: false,
+    });
   }
 
-  async function issue(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function onSubmit(values: PrescriptionFormValues) {
     if (submitting.current || (catalogueLoading && needsCatalogue)) return;
-    setError("");
+    setServerError("");
     setIssued(false);
-    const fields = new FormData(event.currentTarget);
+
     const payload = {
-      items: items.map(({ id, source, frequency, medicine }) => {
-        const field = (name: string) => String(fields.get(`item-${id}-${name}`) ?? "");
-        return {
-          ...(source === "catalogue"
-            ? { medicineId: medicine?.value ?? "" }
-            : { medicineName: field("medicineName") }),
-          dosage: formatPrescriptionDose(field("dosage"), medicine?.form),
-          frequency:
-            frequency === "custom" ? field("customFrequency") : (frequency ?? ""),
-          durationDays: Number(field("durationDays")),
-          quantity: Number(field("quantity")),
-          instructions: field("instructions").trim() || undefined,
-        };
-      }),
+      items: values.items.map((item) => ({
+        ...(item.source === "catalogue"
+          ? { medicineId: item.medicineId }
+          : { medicineName: item.medicineName.trim() }),
+        dosage: formatPrescriptionDose(
+          item.dosage,
+          item.source === "catalogue" ? item.medicineForm : undefined
+        ),
+        frequency:
+          item.frequency === "custom" ? item.customFrequency.trim() : item.frequency,
+        durationDays: Number(item.durationDays),
+        quantity: Number(item.quantity),
+        instructions: item.instructions.trim() || undefined,
+      })),
     };
-    if (
-      payload.items.some((item) => item.frequency === "As needed" && !item.instructions)
-    ) {
-      setError("Enter instructions for each as-needed medicine.");
-      return;
-    }
+
     const parsed = createPrescriptionSchema.safeParse(payload);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      setError(
+      setServerError(
         issue.code === "invalid_union"
           ? "Check the medicine and its directions."
           : issue.message
@@ -201,7 +129,6 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
     }
 
     submitting.current = true;
-    setPending(true);
     try {
       const response = await fetch(
         `/api/encounters/${encodeURIComponent(encounterId)}/prescriptions`,
@@ -216,17 +143,22 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
         throw new Error(result.error || "Unable to issue prescription.");
       }
       setIssued(true);
-      setItems([{ id: nextItemId.current++, source: "catalogue", frequency: null }]);
+      reset({ items: [emptyPrescriptionFormItem()] });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to issue prescription.");
+      setServerError(
+        cause instanceof Error ? cause.message : "Unable to issue prescription."
+      );
     } finally {
       submitting.current = false;
-      setPending(false);
     }
   }
 
   return (
-    <form onSubmit={issue} className="space-y-4 rounded-xl border p-5">
+    <form
+      noValidate
+      onSubmit={handleSubmit(onSubmit)}
+      className="space-y-4 rounded-xl border p-5"
+    >
       <h2 className="font-semibold">Issue prescription</h2>
       {catalogueLoading && needsCatalogue && (
         <p role="status" className="sr-only">
@@ -238,144 +170,191 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
           The medicine catalogue could not load. You can still type a medicine name.
         </p>
       )}
-      <fieldset disabled={pending} className="space-y-4">
-        {items.map((item, index) => {
-          const {
-            id,
-            source,
-            frequency,
-            medicine,
-            dosage,
-            durationDays,
-            quantity,
-            showInstructions,
-          } = item;
-          const prefix = `item-${id}`;
-          const asNeeded = frequency === "As needed";
-          const doseUnit = getCountedDoseUnit(medicine?.form);
+      <fieldset disabled={isSubmitting} className="space-y-4">
+        {fields.map((field, index) => {
+          const item = watchedItems[index] ?? emptyPrescriptionFormItem();
+          const itemErrors = errors.items?.[index];
+          const prefix = `item-${field.id}`;
+          const asNeeded = item.frequency === "As needed";
+          const selectedMedicine =
+            catalogueOptions.find((option) => option.value === item.medicineId) ?? null;
+          const doseUnit =
+            item.source === "catalogue"
+              ? getCountedDoseUnit(item.medicineForm)
+              : null;
           const calculatedQuantity = calculateDispenseQuantity({
-            form: medicine?.form,
-            dosage: dosage ?? "",
-            frequency,
-            durationDays: Number(durationDays),
+            form: item.source === "catalogue" ? item.medicineForm : undefined,
+            dosage: item.dosage,
+            frequency: item.frequency || null,
+            durationDays: Number(item.durationDays),
           });
+
           return (
             <section
-              key={id}
+              key={field.id}
               aria-label={`Medicine ${index + 1}`}
               className="space-y-3 rounded-lg border p-4"
             >
-              {source === "catalogue" ? (
-                <MedicinePicker
-                  id={`${prefix}-medicineId`}
-                  placeholder={cataloguePlaceholder}
-                  options={catalogueOptions}
-                  value={medicine ?? null}
-                  onValueChange={(selected) =>
-                    updateItem(id, { medicine: selected, quantity: undefined })
-                  }
-                  disabled={pending || catalogueLoading}
+              {item.source === "catalogue" ? (
+                <Controller
+                  control={control}
+                  name={`items.${index}.medicineId`}
+                  render={() => (
+                    <MedicinePicker
+                      id={`${prefix}-medicineId`}
+                      placeholder={cataloguePlaceholder}
+                      options={catalogueOptions}
+                      value={selectedMedicine}
+                      error={itemErrors?.medicineId?.message}
+                      onValueChange={(selected) => {
+                        const medicineId = selected?.value ?? "";
+                        const medicineForm = selected?.form ?? "";
+                        setValue(`items.${index}.medicineId`, medicineId, {
+                          shouldValidate: true,
+                        });
+                        setValue(`items.${index}.medicineForm`, medicineForm);
+                        setValue(`items.${index}.quantityEdited`, false);
+                        syncCalculatedQuantity(index, {
+                          medicineId,
+                          medicineForm,
+                          quantityEdited: false,
+                        });
+                      }}
+                      disabled={isSubmitting || catalogueLoading}
+                    />
+                  )}
                 />
               ) : (
                 <Input
                   id={`${prefix}-medicineName`}
-                  name={`${prefix}-medicineName`}
                   label="Medicine name"
                   showLabel
-                  required
                   maxLength={100}
+                  error={itemErrors?.medicineName?.message}
+                  {...register(`items.${index}.medicineName`)}
                 />
               )}
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() =>
-                  updateItem(id, {
-                    source: source === "catalogue" ? "outside" : "catalogue",
-                    medicine: null,
-                    quantity: undefined,
-                  })
-                }
+                onClick={() => {
+                  const nextSource =
+                    item.source === "catalogue" ? "outside" : "catalogue";
+                  setValue(`items.${index}.source`, nextSource);
+                  setValue(`items.${index}.medicineId`, "");
+                  setValue(`items.${index}.medicineForm`, "");
+                  setValue(`items.${index}.medicineName`, "");
+                  setValue(`items.${index}.quantityEdited`, false);
+                  syncCalculatedQuantity(index, {
+                    source: nextSource,
+                    medicineId: "",
+                    medicineForm: "",
+                    quantityEdited: false,
+                  });
+                }}
               >
-                {source === "catalogue"
+                {item.source === "catalogue"
                   ? "Type medicine name"
                   : "Search the medicine catalogue"}
               </Button>
               <div className="grid gap-3 sm:grid-cols-3">
                 <Input
                   id={`${prefix}-dosage`}
-                  name={`${prefix}-dosage`}
                   label={doseUnit ? `Dose each time (${doseUnit}s)` : "Dose each time"}
                   placeholder={doseUnit ? "e.g. 1" : "e.g. 1 tablet"}
-                  value={dosage ?? ""}
-                  onChange={(event) =>
-                    updateItem(id, { dosage: event.target.value, quantity: undefined })
-                  }
                   showLabel
-                  required
                   maxLength={200}
+                  error={itemErrors?.dosage?.message}
+                  {...register(`items.${index}.dosage`, {
+                    onChange: (event) => {
+                      setValue(`items.${index}.quantityEdited`, false);
+                      syncCalculatedQuantity(index, {
+                        dosage: event.target.value,
+                        quantityEdited: false,
+                      });
+                    },
+                  })}
                 />
-                <SelectField
-                  id={`${prefix}-frequency`}
-                  label="How often"
-                  placeholder="Choose a schedule"
-                  items={frequencies}
-                  value={frequency}
-                  onValueChange={(value) =>
-                    updateItem(id, { frequency: value, quantity: undefined })
-                  }
-                  disabled={pending}
-                  required
-                />
+                <div className="space-y-1.5">
+                  <Controller
+                    control={control}
+                    name={`items.${index}.frequency`}
+                    render={({ field: frequencyField }) => (
+                      <SelectField
+                        id={`${prefix}-frequency`}
+                        label="How often"
+                        placeholder="Choose a schedule"
+                        items={frequencies}
+                        value={frequencyField.value || null}
+                        onValueChange={(value) => {
+                          const nextFrequency = value ?? "";
+                          frequencyField.onChange(nextFrequency);
+                          setValue(`items.${index}.quantityEdited`, false);
+                          syncCalculatedQuantity(index, {
+                            frequency: nextFrequency,
+                            quantityEdited: false,
+                          });
+                        }}
+                        disabled={isSubmitting}
+                      />
+                    )}
+                  />
+                  {itemErrors?.frequency?.message && (
+                    <p role="alert" className="text-destructive text-xs">
+                      {itemErrors.frequency.message}
+                    </p>
+                  )}
+                </div>
                 <Input
                   id={`${prefix}-durationDays`}
-                  name={`${prefix}-durationDays`}
                   label="Duration (days)"
                   showLabel
                   type="number"
-                  required
                   min={1}
                   max={maxPrescriptionDays}
-                  value={durationDays ?? ""}
-                  onChange={(event) =>
-                    updateItem(id, {
-                      durationDays: event.target.value,
-                      quantity: undefined,
-                    })
-                  }
+                  error={itemErrors?.durationDays?.message}
+                  {...register(`items.${index}.durationDays`, {
+                    onChange: (event) => {
+                      setValue(`items.${index}.quantityEdited`, false);
+                      syncCalculatedQuantity(index, {
+                        durationDays: event.target.value,
+                        quantityEdited: false,
+                      });
+                    },
+                  })}
                 />
               </div>
-              {frequency === "custom" && (
+              {item.frequency === "custom" && (
                 <Input
                   id={`${prefix}-customFrequency`}
-                  name={`${prefix}-customFrequency`}
                   label="Custom schedule"
                   showLabel
-                  required
                   maxLength={200}
+                  error={itemErrors?.customFrequency?.message}
+                  {...register(`items.${index}.customFrequency`)}
                 />
               )}
               <div className="max-w-52">
                 <Input
                   id={`${prefix}-quantity`}
-                  name={`${prefix}-quantity`}
                   label="Quantity to dispense"
                   showLabel
                   controlSize="compact"
                   type="number"
-                  required
                   min={1}
                   max={maxDispenseQuantity}
-                  value={quantity ?? calculatedQuantity ?? ""}
-                  onChange={(event) => updateItem(id, { quantity: event.target.value })}
                   aria-describedby={`${prefix}-quantity-help`}
+                  error={itemErrors?.quantity?.message}
+                  {...register(`items.${index}.quantity`, {
+                    onChange: () => setValue(`items.${index}.quantityEdited`, true),
+                  })}
                 />
                 <p
                   id={`${prefix}-quantity-help`}
                   className="text-muted-foreground mt-1 text-xs"
                 >
-                  {quantity === undefined && calculatedQuantity !== null
+                  {!item.quantityEdited && calculatedQuantity !== null
                     ? "Calculated from the directions. You can edit the total."
                     : "Enter the total if the directions can’t be calculated."}
                 </p>
@@ -385,37 +364,42 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-expanded={Boolean(showInstructions)}
+                  aria-expanded={Boolean(item.showInstructions)}
                   aria-controls={`${prefix}-instruction-fields`}
-                  onClick={() => updateItem(id, { showInstructions: !showInstructions })}
+                  onClick={() =>
+                    setValue(`items.${index}.showInstructions`, !item.showInstructions)
+                  }
                 >
-                  {showInstructions
+                  {item.showInstructions
                     ? "Hide additional instructions"
                     : "Additional instructions (optional)"}
                 </Button>
               )}
               <div
                 id={`${prefix}-instruction-fields`}
-                hidden={!asNeeded && !showInstructions}
+                hidden={!asNeeded && !item.showInstructions}
+                className="space-y-1.5"
               >
                 <Textarea
                   id={`${prefix}-instructions`}
-                  name={`${prefix}-instructions`}
                   label={asNeeded ? "As-needed instructions" : "Additional instructions"}
                   placeholder={asNeeded ? "When to take it and any limits" : undefined}
                   maxLength={1000}
                   rows={2}
-                  required={asNeeded}
+                  {...register(`items.${index}.instructions`)}
                 />
+                {itemErrors?.instructions?.message && (
+                  <p role="alert" className="text-destructive text-xs">
+                    {itemErrors.instructions.message}
+                  </p>
+                )}
               </div>
-              {items.length > 1 && (
+              {fields.length > 1 && (
                 <Button
                   type="button"
                   variant="outline"
                   aria-label={`Remove medicine ${index + 1}`}
-                  onClick={() =>
-                    setItems((current) => current.filter((item) => item.id !== id))
-                  }
+                  onClick={() => remove(index)}
                 >
                   Remove
                 </Button>
@@ -427,28 +411,22 @@ export function PrescriptionForm({ encounterId }: { encounterId: string }) {
           <Button
             type="button"
             variant="outline"
-            disabled={items.length >= 20 || pending}
-            onClick={() => {
-              const id = nextItemId.current++;
-              setItems((current) => [
-                ...current,
-                { id, source: "catalogue", frequency: null },
-              ]);
-            }}
+            disabled={fields.length >= 20 || isSubmitting}
+            onClick={() => append(emptyPrescriptionFormItem())}
           >
             Add medicine
           </Button>
           <Button
             type="submit"
-            disabled={pending || (catalogueLoading && needsCatalogue)}
+            disabled={isSubmitting || (catalogueLoading && needsCatalogue)}
           >
-            {pending ? "Issuing..." : "Issue prescription"}
+            {isSubmitting ? "Issuing..." : "Issue prescription"}
           </Button>
         </div>
       </fieldset>
-      {error && (
+      {serverError && (
         <p role="alert" className="text-destructive text-sm">
-          {error}
+          {serverError}
         </p>
       )}
       {issued && (

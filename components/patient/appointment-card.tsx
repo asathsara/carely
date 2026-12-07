@@ -95,7 +95,7 @@ export function AppointmentCard({
                   if (!pending) setOpen(value);
                 }}
               >
-                <DialogTrigger render={<Button variant="ghost" />}>
+                <DialogTrigger render={<Button variant="destructive" />}>
                   Cancel appointment
                 </DialogTrigger>
                 <DialogContent>
