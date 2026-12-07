@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { appContent, DEFAULT_HOSPITAL_NAME } from "@/lib/config/content";
 import { getHospitalContact } from "@/lib/services/settings";
@@ -23,6 +24,9 @@ function safeHttpUrl(value: string | undefined) {
 }
 
 async function HospitalInstanceDetails() {
+  // This component reads deployment-specific settings from PostgreSQL. Keep
+  // that query out of the build-time static prerender and run it per request.
+  await connection();
   let hospitalName = DEFAULT_HOSPITAL_NAME;
   try {
     const hospital = await getHospitalContact();
