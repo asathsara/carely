@@ -5,6 +5,7 @@ import { AuthError, requireAuth } from "@/lib/auth-guard";
 export const instant = false;
 
 export default async function AuthenticatedLayout({ children }: { children: ReactNode }) {
+
   try {
     await requireAuth();
   } catch (error) {
@@ -12,5 +13,6 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
     if (error instanceof AuthError) redirect("/login");
     throw error;
   }
+  
   return children;
 }

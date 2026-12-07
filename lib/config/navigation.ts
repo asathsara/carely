@@ -46,7 +46,7 @@ export const roleNavigation = {
     },
   ],
   pharmacy: [
-    { label: "Inventory", href: "/pharmacy", icon: PackageSearch },
+    { label: "Inventory", href: "/pharmacy/inventory", icon: PackageSearch },
     { label: "Prescriptions", href: "/pharmacy/prescriptions", icon: Pill },
   ],
   admin: [
@@ -57,7 +57,7 @@ export const roleNavigation = {
     { label: "Specialties", href: "/admin/specialties", icon: Stethoscope },
     { label: "System Settings", href: "/admin/settings", icon: Settings },
     { label: "Audit Trail", href: "/admin/audit", icon: ScrollText },
-    { label: "Visit Reasons", href: "/admin/doctor-finder", icon: ClipboardPlus },
+    { label: "Visit Reasons", href: "/admin/visit-reasons", icon: ClipboardPlus },
   ],
 } satisfies Record<string, NavItem[]>;
 
@@ -74,7 +74,7 @@ export function getDefaultRouteForRole(role?: string | null): string {
       return "/reception/register";
     case "pharmacy":
     case "pharmacist":
-      return "/pharmacy";
+      return "/pharmacy/inventory";
     case "patient":
     default:
       return "/patient";

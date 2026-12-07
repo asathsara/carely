@@ -28,15 +28,17 @@ import type { PatientAppointmentView } from "@/lib/schemas/booking";
 import type { PatientQueueStatusResponse } from "@/lib/schemas/queue";
 
 export function QueueStatus({ appointment }: { appointment?: PatientAppointmentView }) {
-  const { data, error, loading, refresh } =
+  const { data, error, loading, refreshing, refresh } =
     useVisiblePolling<PatientQueueStatusResponse>("/api/patient/queue");
   const entry = data?.entry;
   const visit = entry ?? appointment;
+
   // The live queue can point to a different appointment from the upcoming one.
   const details =
     entry && entry.appointmentId !== appointment?.id ? undefined : appointment;
   const awaitingCheckIn = !entry && !loading && !error;
   const position = entry?.status === "with_doctor" ? null : (entry?.position ?? null);
+
   const status = entry
     ? queueStatusLabels[entry.status]
     : loading
@@ -144,9 +146,14 @@ export function QueueStatus({ appointment }: { appointment?: PatientAppointmentV
         <p className="text-muted-foreground text-sm">
           Updates every 30 seconds while this page is visible.
         </p>
-        <Button type="button" variant="outline" onClick={() => void refresh()}>
-          <RefreshCw aria-hidden="true" />
-          Refresh now
+        <Button
+          type="button"
+          variant="outline"
+          disabled={refreshing}
+          onClick={() => void refresh()}
+        >
+          <RefreshCw aria-hidden="true" className={refreshing ? "animate-spin" : undefined} />
+          {refreshing ? "Refreshing…" : "Refresh now"}
         </Button>
       </div>
     </div>

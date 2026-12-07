@@ -40,8 +40,8 @@ const InputOTPSlot = React.forwardRef<
     <div
       ref={ref}
       className={cn(
-        "relative flex h-13 w-11 items-center justify-center rounded-lg border border-border bg-card text-lg font-bold text-foreground shadow-xs transition-colors",
-        isActive && "z-10 border-primary ring-2 ring-primary/20",
+        "border-border bg-card text-foreground relative flex h-13 w-11 items-center justify-center rounded-lg border text-lg font-bold shadow-xs transition-colors",
+        isActive && "border-primary ring-primary/20 z-10 ring-2",
         className
       )}
       {...props}
@@ -49,7 +49,7 @@ const InputOTPSlot = React.forwardRef<
       {char}
       {hasFakeCaret ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-5 w-0.5 animate-pulse bg-primary duration-1000" />
+          <div className="bg-primary h-5 w-0.5 animate-pulse duration-1000" />
         </div>
       ) : null}
     </div>

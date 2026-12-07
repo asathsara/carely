@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { DoctorReasonConfig } from "@/components/admin/doctor-reason-config";
 import { PageTitle } from "@/components/workspace/workspace-ui";
 

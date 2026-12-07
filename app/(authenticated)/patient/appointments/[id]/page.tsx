@@ -43,7 +43,7 @@ async function PatientVisitSummary({ params }: { params: VisitParams }) {
               {visit.notes.map(({ id, content }) => (
                 <li
                   key={id}
-                  className="py-3 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap first:pt-0 last:pb-0"
+                  className="py-3 text-sm wrap-anywhere whitespace-pre-wrap first:pt-0 last:pb-0"
                 >
                   {content}
                 </li>

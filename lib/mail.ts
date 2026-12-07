@@ -202,7 +202,6 @@ export async function sendPasswordResetOTP({
   });
 }
 
-
 interface SendStaffInviteParams {
   to: string;
   name: string;

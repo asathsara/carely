@@ -127,7 +127,8 @@ export function StaffDirectory() {
 
   const search = query.trim().toLowerCase();
   const filtered = (staff ?? []).filter((item) => {
-    const specialty = item.role === "doctor" ? item.specialty?.name ?? "Unassigned" : "";
+    const specialty =
+      item.role === "doctor" ? (item.specialty?.name ?? "Unassigned") : "";
     return `${item.name} ${item.email} ${item.role} ${specialty}`
       .toLowerCase()
       .includes(search);
@@ -369,8 +370,9 @@ export function StaffDirectory() {
             </div>
 
             <p className="text-muted-foreground text-xs">
-              <strong>Zero-Knowledge Security:</strong> You do not need to create a temporary password.
-              An activation invitation will be dispatched automatically to the staff member&apos;s email.
+              <strong>Zero-Knowledge Security:</strong> You do not need to create a
+              temporary password. An activation invitation will be dispatched
+              automatically to the staff member&apos;s email.
             </p>
 
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -420,13 +422,15 @@ export function StaffDirectory() {
                 <div className="flex min-w-0 items-center gap-3 xl:col-span-4">
                   <Avatar
                     alt={member.name}
-                    fallback={member.name
-                      .replace(/^Dr\.\s*/, "")
-                      .split(" ")
-                      .slice(0, 2)
-                      .map((part) => part[0])
-                      .join("")
-                      .toUpperCase() || "ST"}
+                    fallback={
+                      member.name
+                        .replace(/^Dr\.\s*/, "")
+                        .split(" ")
+                        .slice(0, 2)
+                        .map((part) => part[0])
+                        .join("")
+                        .toUpperCase() || "ST"
+                    }
                   />
                   <div className="min-w-0">
                     <h3 className="text-sm font-semibold">{member.name}</h3>
@@ -439,13 +443,13 @@ export function StaffDirectory() {
                 <dl className="grid grid-cols-2 gap-3 text-sm xl:col-span-4">
                   <div>
                     <dt className="text-muted-foreground text-xs xl:sr-only">Role</dt>
-                    <dd className="mt-1 font-medium capitalize xl:mt-0">
-                      {member.role}
-                    </dd>
+                    <dd className="mt-1 font-medium capitalize xl:mt-0">{member.role}</dd>
                   </div>
                   {member.role === "doctor" && (
                     <div>
-                      <dt className="text-muted-foreground text-xs xl:sr-only">Specialty</dt>
+                      <dt className="text-muted-foreground text-xs xl:sr-only">
+                        Specialty
+                      </dt>
                       <dd className="mt-1 space-y-0.5 xl:mt-0">
                         <p>{member.specialty?.name ?? "Unassigned"}</p>
                         <DoctorSpecialtyDialog
@@ -468,15 +472,13 @@ export function StaffDirectory() {
 
                 <div className="flex flex-wrap items-center justify-between gap-3 xl:col-span-4 xl:justify-end">
                   {!member.active ? (
-                    <Badge className="bg-slate-100 text-slate-600">
-                      Inactive
-                    </Badge>
+                    <Badge className="bg-slate-100 text-slate-600">Inactive</Badge>
                   ) : member.inviteStatus === "pending" ? (
-                    <Badge className="bg-amber-100 text-amber-800 border-amber-200">
+                    <Badge className="border-amber-200 bg-amber-100 text-amber-800">
                       Pending Invite
                     </Badge>
                   ) : (
-                    <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">
+                    <Badge className="border-emerald-200 bg-emerald-100 text-emerald-800">
                       Active
                     </Badge>
                   )}

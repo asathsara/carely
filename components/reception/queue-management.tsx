@@ -44,11 +44,13 @@ const checkInTime = new Intl.DateTimeFormat("en-LK", {
 });
 
 export function QueueManagement() {
+
   const [doctors, setDoctors] = useState<Doctor[] | null>(null);
   const [doctorError, setDoctorError] = useState(false);
   const [doctorId, setDoctorId] = useState("");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
+
   useEffect(() => {
     const controller = new AbortController();
     void fetch("/api/reception/doctors", { cache: "no-store", signal: controller.signal })
@@ -63,11 +65,13 @@ export function QueueManagement() {
       });
     return () => controller.abort();
   }, []);
+
   const params = new URLSearchParams({ doctorId });
   if (selectedDate) params.set("date", selectedDate);
-  const { data, error, loading, refresh } = useVisiblePolling<QueueResponse>(
+  const { data, error, loading, refreshing, refresh } = useVisiblePolling<QueueResponse>(
     doctorId ? `/api/queue?${params}` : null
   );
+  
   const entries = data?.entries ?? [];
   const today = colomboNow().date;
   const date = selectedDate ?? data?.date ?? today;
@@ -218,10 +222,10 @@ export function QueueManagement() {
           type="button"
           className="mt-4"
           variant="outline"
-          disabled={loading}
+          disabled={loading || refreshing}
           onClick={() => void refresh()}
         >
-          Refresh now
+          {refreshing ? "Refreshing…" : "Refresh now"}
         </Button>
       )}
     </Panel>

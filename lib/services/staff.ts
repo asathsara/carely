@@ -109,12 +109,13 @@ export async function listStaffMembers(): Promise<StaffListItem[]> {
       role: member.role as StaffRole,
       active,
       inviteStatus: isClaimed ? "claimed" : "pending",
-      specialty: isDoctor && docProfile?.specialtyId
-        ? {
-            id: docProfile.specialtyId,
-            name: docProfile.specialtyName || "",
-          }
-        : null,
+      specialty:
+        isDoctor && docProfile?.specialtyId
+          ? {
+              id: docProfile.specialtyId,
+              name: docProfile.specialtyName || "",
+            }
+          : null,
       createdAt: member.createdAt.toISOString(),
     };
   });
@@ -234,12 +235,13 @@ export async function createStaffMember(
     role: input.role,
     active: true,
     inviteStatus: "pending",
-    specialty: input.role === "doctor" && input.specialtyId
-      ? {
-          id: input.specialtyId,
-          name: resolvedSpecialtyName,
-        }
-      : null,
+    specialty:
+      input.role === "doctor" && input.specialtyId
+        ? {
+            id: input.specialtyId,
+            name: resolvedSpecialtyName,
+          }
+        : null,
     createdAt: now.toISOString(),
   };
 

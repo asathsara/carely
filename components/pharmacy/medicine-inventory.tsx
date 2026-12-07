@@ -24,16 +24,18 @@ import type { MedicineStockView } from "@/lib/schemas/pharmacy";
 const quantityFormat = new Intl.NumberFormat("en-GB");
 
 export function MedicineInventory() {
-  const { data, loading, error, refresh } = useMedicineCatalogue();
+  const { data, loading, error, refreshing, refresh } = useMedicineCatalogue();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<MedicineStockView | undefined>();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const medicines = data?.medicines ?? [];
   const activeMedicines = medicines.filter((medicine) => medicine.isActive);
+
   const outOfStock = activeMedicines.filter(
     (medicine) => medicine.quantityOnHand === 0
   ).length;
+
   const summary = [
     { label: "Total medicines", count: medicines.length, detail: "Active and inactive" },
     {
@@ -110,8 +112,8 @@ export function MedicineInventory() {
             <DialogTrigger render={<Button />} onClick={() => setSelected(undefined)}>
               Add medicine
             </DialogTrigger>
-            <Button variant="outline" onClick={() => void refresh()}>
-              Refresh
+            <Button variant="outline" disabled={refreshing} onClick={() => void refresh()}>
+              {refreshing ? "Refreshing…" : "Refresh"}
             </Button>
           </div>
           {loading && (
@@ -158,7 +160,7 @@ export function MedicineInventory() {
                     Edit
                   </DialogTrigger>
                   <Link
-                    href={`/pharmacy/stock?medicine=${medicine.id}`}
+                    href={`/pharmacy/inventory/${medicine.id}/stock`}
                     aria-label={`Stock batches for ${medicine.name} ${medicine.strength} ${medicine.form}`}
                     className={buttonVariants({ variant: "secondary", size: "sm" })}
                   >

@@ -13,7 +13,9 @@ export const visitReasonCreateSchema = z
   .strict();
 export const visitReasonUpdateSchema = visitReasonCreateSchema;
 
-export const doctorFinderQuerySchema = z.object({ reasonId: z.uuid("Invalid reason") }).strict();
+export const doctorFinderQuerySchema = z
+  .object({ reasonId: z.uuid("Invalid reason") })
+  .strict();
 
 export const settingsSchema = z
   .object({

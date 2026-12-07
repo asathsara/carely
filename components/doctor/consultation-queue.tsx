@@ -16,7 +16,7 @@ import type {
 import { isConsultationReady } from "@/lib/schemas/queue";
 
 export function ConsultationQueue() {
-  const { data, error, loading, refresh } =
+  const { data, error, loading, refreshing, refresh } =
     useVisiblePolling<DoctorConsultationQueueResponse>("/api/doctor/queue");
   const [pending, setPending] = useState<string | null>(null);
   const busy = useRef(false);
@@ -73,9 +73,9 @@ export function ConsultationQueue() {
           <Button
             variant="outline"
             onClick={() => void refresh()}
-            disabled={pending !== null}
+            disabled={pending !== null || refreshing}
           >
-            Refresh
+            {refreshing ? "Refreshing…" : "Refresh"}
           </Button>
         </div>
       }

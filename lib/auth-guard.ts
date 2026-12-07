@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 
+// HTTP-aware error so layouts and API routes can return 401/403 cleanly.
 export class AuthError extends Error {
   statusCode: number;
 
@@ -13,6 +14,7 @@ export class AuthError extends Error {
 
 type AuthSession = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
 
+// Checks for a valid, non-banned session (uses Next.js headers() if none passed).
 export async function requireAuth(requestHeaders?: Headers): Promise<AuthSession> {
   const session = await auth.api.getSession({
     headers: requestHeaders ?? (await headers()),
@@ -22,6 +24,7 @@ export async function requireAuth(requestHeaders?: Headers): Promise<AuthSession
     throw new AuthError("Unauthorized: Session required", 401);
   }
 
+  // Banned accounts still fail here even if a session cookie exists.
   if (session.user.banned) {
     throw new AuthError("Your account is unavailable.", 403);
   }
@@ -29,6 +32,7 @@ export async function requireAuth(requestHeaders?: Headers): Promise<AuthSession
   return session;
 }
 
+// Verifies the user is signed in and has one of the allowed roles.
 export async function requireRole(
   roles: string | string[],
   requestHeaders?: Headers
@@ -41,6 +45,7 @@ export async function requireRole(
     );
   }
 
+  // First verify authentication, then check role authorization.
   const session = await requireAuth(requestHeaders);
   const userRole = session.user.role;
 
