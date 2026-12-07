@@ -1,6 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -19,6 +28,8 @@ export function ConsultationQueue() {
   const { data, error, loading, refreshing, refresh } =
     useVisiblePolling<DoctorConsultationQueueResponse>("/api/doctor/queue");
   const [pending, setPending] = useState<string | null>(null);
+  const [confirmOpenEntry, setConfirmOpenEntry] =
+    useState<DoctorConsultationEntry | null>(null);
   const busy = useRef(false);
   const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(
     null
@@ -127,7 +138,7 @@ export function ConsultationQueue() {
             {isConsultationReady(entry.status) && (
               <Button
                 disabled={pending !== null || !!error}
-                onClick={() => void act(entry, "open")}
+                onClick={() => setConfirmOpenEntry(entry)}
               >
                 {pending === entry.queueEntryId ? "Opening…" : "Open consultation"}
               </Button>
@@ -143,6 +154,37 @@ export function ConsultationQueue() {
           </article>
         ))}
       </div>
+      <AlertDialog
+        open={confirmOpenEntry !== null}
+        onOpenChange={(open) => {
+          if (!open && pending === null) setConfirmOpenEntry(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Open consultation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmOpenEntry
+                ? `Start consultation for #${confirmOpenEntry.appointmentNo} · ${confirmOpenEntry.patient.fullName} (${confirmOpenEntry.patient.patientNo})? Once opened, the visit moves to With doctor and cannot be returned to the waiting queue.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending !== null}>Cancel</AlertDialogCancel>
+            <Button
+              disabled={pending !== null || !confirmOpenEntry}
+              onClick={async () => {
+                if (!confirmOpenEntry) return;
+                const target = confirmOpenEntry;
+                await act(target, "open");
+                setConfirmOpenEntry(null);
+              }}
+            >
+              {pending ? "Opening…" : "Confirm & open"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Panel>
   );
 }

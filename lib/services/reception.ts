@@ -57,9 +57,18 @@ function toReceptionAppointments(
   now: ReturnType<typeof colomboNow>
 ): ReceptionAppointment[] {
   return rows.map((row) => {
+    const status =
+      row.status !== "cancelled" && row.queueStatus === "completed"
+        ? "completed"
+        : row.status;
     const isUpcoming =
-      row.status === "booked" && isClinicDateOpen(row.date, row.endTime, now);
-    return { ...row, isUpcoming, canCancel: isUpcoming && row.queueStatus === null };
+      status === "booked" && isClinicDateOpen(row.date, row.endTime, now);
+    return {
+      ...row,
+      status,
+      isUpcoming,
+      canCancel: isUpcoming && row.queueStatus === null,
+    };
   });
 }
 

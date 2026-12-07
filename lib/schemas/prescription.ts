@@ -100,3 +100,167 @@ export type PharmacistPrescriptionView = PrescriptionView &
   };
 export type PrescriptionResponse = { prescription: PharmacistPrescriptionView };
 export type PatientPrescriptionsResponse = { prescriptions: PatientPrescriptionView[] };
+
+const prescriptionFormItemSchema = z
+  .object({
+    source: z.enum(["catalogue", "outside"]),
+    medicineId: z.string(),
+    medicineForm: z.string(),
+    medicineName: z.string(),
+    dosage: z.string(),
+    frequency: z.string(),
+    customFrequency: z.string(),
+    durationDays: z.string(),
+    quantity: z.string(),
+    quantityEdited: z.boolean(),
+    instructions: z.string(),
+    showInstructions: z.boolean(),
+  })
+  .superRefine((item, ctx) => {
+    if (item.source === "catalogue") {
+      if (!z.uuid().safeParse(item.medicineId).success) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["medicineId"],
+          message: "Choose a medicine from the catalogue.",
+        });
+      }
+    } else {
+      const name = item.medicineName.trim();
+      if (!name) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["medicineName"],
+          message: "Enter the medicine name.",
+        });
+      } else if (name.length > 100) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["medicineName"],
+          message: "Medicine name must be 100 characters or fewer.",
+        });
+      }
+    }
+
+    const dosage = item.dosage.trim();
+    if (!dosage) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["dosage"],
+        message: "Enter the dose each time.",
+      });
+    } else if (dosage.length > 200) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["dosage"],
+        message: "Dose must be 200 characters or fewer.",
+      });
+    }
+
+    if (!item.frequency) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["frequency"],
+        message: "Choose how often to take this medicine.",
+      });
+    } else if (item.frequency === "custom") {
+      const custom = item.customFrequency.trim();
+      if (!custom) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["customFrequency"],
+          message: "Enter the custom schedule.",
+        });
+      } else if (custom.length > 200) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["customFrequency"],
+          message: "Schedule must be 200 characters or fewer.",
+        });
+      }
+    }
+
+    const duration = Number(item.durationDays);
+    if (!item.durationDays.trim() || !Number.isInteger(duration) || duration < 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["durationDays"],
+        message: "Enter duration in days (at least 1).",
+      });
+    } else if (duration > maxPrescriptionDays) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["durationDays"],
+        message: `Duration cannot exceed ${maxPrescriptionDays} days.`,
+      });
+    }
+
+    const quantity = Number(item.quantity);
+    if (!item.quantity.trim() || !Number.isInteger(quantity) || quantity < 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["quantity"],
+        message: "Enter quantity to dispense (at least 1).",
+      });
+    } else if (quantity > maxDispenseQuantity) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["quantity"],
+        message: `Quantity cannot exceed ${maxDispenseQuantity}.`,
+      });
+    }
+
+    const instructions = item.instructions.trim();
+    if (item.frequency === "As needed" && !instructions) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["instructions"],
+        message: "Enter instructions for each as-needed medicine.",
+      });
+    } else if (instructions.length > 1000) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["instructions"],
+        message: "Instructions must be 1000 characters or fewer.",
+      });
+    }
+  });
+
+export const prescriptionFormSchema = z
+  .object({
+    items: z.array(prescriptionFormItemSchema).min(1).max(20),
+  })
+  .superRefine(({ items }, ctx) => {
+    const seen = new Set<string>();
+    for (const [index, item] of items.entries()) {
+      if (item.source !== "catalogue" || !item.medicineId) continue;
+      if (seen.has(item.medicineId)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["items", index, "medicineId"],
+          message: "Each medicine can appear only once in a prescription.",
+        });
+      }
+      seen.add(item.medicineId);
+    }
+  });
+
+export type PrescriptionFormValues = z.infer<typeof prescriptionFormSchema>;
+export type PrescriptionFormItem = PrescriptionFormValues["items"][number];
+
+export function emptyPrescriptionFormItem(): PrescriptionFormItem {
+  return {
+    source: "catalogue",
+    medicineId: "",
+    medicineForm: "",
+    medicineName: "",
+    dosage: "",
+    frequency: "",
+    customFrequency: "",
+    durationDays: "",
+    quantity: "",
+    quantityEdited: false,
+    instructions: "",
+    showInstructions: false,
+  };
+}

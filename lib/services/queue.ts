@@ -37,6 +37,7 @@ function assertReceptionist(role: string) {
   }
 }
 
+
 export const checkInAppointment: CheckInAppointment = async (input, tx) => {
   assertUuid(input.appointmentId);
   const run = async (transaction: DbTransaction): Promise<QueueEntry> => {

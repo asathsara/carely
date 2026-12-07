@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { appointment } from "@/lib/db/schema/appointment";
 import { encounter } from "@/lib/db/schema/encounter";
@@ -57,7 +57,7 @@ export async function getDoctorConsultationQueue(
       and(
         eq(appointment.doctorId, profile.id),
         eq(appointment.appointmentDate, date),
-        eq(appointment.status, "booked")
+        ne(appointment.status, "cancelled")
       )
     )
     .orderBy(asc(queueEntry.checkedInAt), asc(queueEntry.id));
@@ -219,6 +219,10 @@ export async function completeConsultation(input: {
       { entryId: entry.id, from: "with_doctor", to: "completed", actor: input.actor },
       tx
     );
+    await tx
+      .update(appointment)
+      .set({ status: "completed", updatedAt: endedAt })
+      .where(eq(appointment.id, visit.appointmentId));
     await recordAudit(tx, {
       actorId: input.actor.userId,
       action: consultationActions.completed,

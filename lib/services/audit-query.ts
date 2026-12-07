@@ -14,6 +14,7 @@ type AuditQueryInput = {
   to?: string | null;
   page?: string | null;
   pageSize?: string | null;
+  includeTotal?: boolean;
 };
 
 export class AuditQueryError extends Error {
@@ -108,31 +109,36 @@ export async function queryAuditLog(input: AuditQueryInput = {}) {
 
   const where = and(...filters);
   const offset = (page - 1) * pageSize;
-  const [countRows, rows] = await Promise.all([
-    db
-      .select({ total: sql<number>`count(*)`.mapWith(Number) })
-      .from(auditLog)
-      .leftJoin(user, eq(auditLog.userId, user.id))
-      .where(where),
-    db
-      .select({
-        id: auditLog.id,
-        userId: auditLog.userId,
-        actorName: user.name,
-        actorRole: user.role,
-        action: auditLog.action,
-        entityType: auditLog.entityType,
-        entityId: auditLog.entityId,
-        metadata: auditLog.metadata,
-        createdAt: auditLog.createdAt,
-      })
-      .from(auditLog)
-      .leftJoin(user, eq(auditLog.userId, user.id))
-      .where(where)
-      .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
-      .limit(pageSize)
-      .offset(offset),
-  ]);
+  const includeTotal = input.includeTotal ?? true;
+  const rowsQuery = db
+    .select({
+      id: auditLog.id,
+      userId: auditLog.userId,
+      actorName: user.name,
+      actorRole: user.role,
+      action: auditLog.action,
+      entityType: auditLog.entityType,
+      entityId: auditLog.entityId,
+      metadata: auditLog.metadata,
+      createdAt: auditLog.createdAt,
+    })
+    .from(auditLog)
+    .leftJoin(user, eq(auditLog.userId, user.id))
+    .where(where)
+    .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+    .limit(pageSize)
+    .offset(offset);
+
+  const [countRows, rows] = includeTotal
+    ? await Promise.all([
+        db
+          .select({ total: sql<number>`count(*)`.mapWith(Number) })
+          .from(auditLog)
+          .leftJoin(user, eq(auditLog.userId, user.id))
+          .where(where),
+        rowsQuery,
+      ])
+    : [[{ total: 0 }], await rowsQuery];
 
   const total = countRows[0]?.total ?? 0;
   return {

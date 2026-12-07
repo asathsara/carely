@@ -11,6 +11,7 @@ vi.mock("@/lib/db", () => ({ db: { transaction: mocks.transaction } }));
 vi.mock("@/lib/services/encounter", () => ({ assertEncounterWritable: mocks.writable }));
 vi.mock("@/lib/services/queue", () => ({ transitionQueueEntry: mocks.transition }));
 
+import { appointment } from "@/lib/db/schema/appointment";
 import { encounter } from "@/lib/db/schema/encounter";
 import { clinicalNote } from "@/lib/db/schema/clinical-note";
 import { auditLog } from "@/lib/db/schema/audit-log";
@@ -70,7 +71,9 @@ describe("Complete consultation", () => {
       tx.select.mock.invocationCallOrder[0]
     );
     expect(sources).toContain(clinicalNote);
-    expect(tx.update).toHaveBeenCalledExactlyOnceWith(encounter);
+    expect(tx.update).toHaveBeenCalledTimes(2);
+    expect(tx.update).toHaveBeenNthCalledWith(1, encounter);
+    expect(tx.update).toHaveBeenNthCalledWith(2, appointment);
     expect(tx.select.mock.invocationCallOrder[1]).toBeLessThan(
       tx.update.mock.invocationCallOrder[0]
     );

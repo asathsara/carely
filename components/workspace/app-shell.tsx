@@ -21,7 +21,7 @@ const workspaceNames: Record<AppShellProps["role"], string> = {
   patient: appContent.brand.patientPortal,
   doctor: "Doctor",
   nurse: "Nurse",
-  reception: "Front Desk",
+  reception: "Reception",
   pharmacy: "Pharmacy",
   admin: "Administration",
 };
@@ -139,6 +139,7 @@ async function AppShell({ children, role, user: account }: AppShellProps) {
 
   const shell = patient ? (
     <div
+      data-app-shell
       data-patient-shell
       className="bg-carely-surface flex h-dvh min-h-0 flex-col overflow-hidden"
     >
@@ -151,7 +152,10 @@ async function AppShell({ children, role, user: account }: AppShellProps) {
       </div>
     </div>
   ) : (
-    <div className="bg-carely-surface flex h-dvh min-h-0 flex-col overflow-hidden">
+    <div
+      data-app-shell
+      className="bg-carely-surface flex h-dvh min-h-0 flex-col overflow-hidden"
+    >
       {topbar}
       <div className="flex min-h-0 flex-1">
         {sidebar}

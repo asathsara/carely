@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { cache } from "react";
 import { auth } from "@/lib/auth";
 
 // HTTP-aware error so layouts and API routes can return 401/403 cleanly.
@@ -14,11 +15,17 @@ export class AuthError extends Error {
 
 type AuthSession = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
 
+const getRequestSession = cache(async () =>
+  auth.api.getSession({
+    headers: await headers(),
+  })
+);
+
 // Checks for a valid, non-banned session (uses Next.js headers() if none passed).
 export async function requireAuth(requestHeaders?: Headers): Promise<AuthSession> {
-  const session = await auth.api.getSession({
-    headers: requestHeaders ?? (await headers()),
-  });
+  const session = requestHeaders
+    ? await auth.api.getSession({ headers: requestHeaders })
+    : await getRequestSession();
 
   if (!session?.user) {
     throw new AuthError("Unauthorized: Session required", 401);
