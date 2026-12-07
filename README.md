@@ -1,6 +1,4 @@
-<!-- markdownlint-disable MD033 MD041 -->
-
-<div align="center">
+<!-- markdownlint-disable MD033 MD041 --><div align="center">
 
 # Carely
 
@@ -68,6 +66,7 @@ Set these values in `.env.local`. See [`.env.example`](.env.example) for the ava
 | `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` | The browser-facing origin, usually `http://localhost:3000` for local development.         |
 | `SMTP_*`                                    | Connection and sender settings for your mail service.                                     |
 | `ADMIN_EMAIL` and `ADMIN_PASSWORD`          | Credentials for the first administrator. Use a unique password of at least 12 characters. |
+| `PRIVACY_POLICY_URL` and `TERMS_URL`        | Optional links shown on the patient portal sign-in and sign-up screens.                   |
 
 ### Initialize and run
 
@@ -132,7 +131,7 @@ The retained unit suite runs without PostgreSQL or SMTP. See the [testing guide]
 
 ## License
 
-The project is intended for open-source release. Licensing is pending.
+Licensed under the [MIT License](LICENSE). See [SECURITY.md](SECURITY.md) for vulnerability reporting and self-hosted security responsibilities.
 
 [badge-next]: https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&labelColor=171717&logo=nextdotjs&logoColor=white
 [badge-ts]: https://img.shields.io/badge/TypeScript-5-3178c6?style=for-the-badge&labelColor=235a97&logo=typescript&logoColor=white

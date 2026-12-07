@@ -17,15 +17,59 @@ type AuthShellProps = {
   compactOnMobile?: boolean;
 };
 
-async function HospitalPortalName() {
+function safeHttpUrl(value: string | undefined) {
+  const trimmed = value?.trim();
+  return trimmed && /^https?:\/\//i.test(trimmed) ? trimmed : null;
+}
+
+async function HospitalInstanceDetails() {
+  let hospitalName = DEFAULT_HOSPITAL_NAME;
   try {
     const hospital = await getHospitalContact();
-    return `${hospital.name} patient portal`;
+    hospitalName = hospital.name;
   } catch (error) {
     unstable_rethrow(error);
     console.error("Could not load the hospital name for the sign-in screen.");
-    return `${DEFAULT_HOSPITAL_NAME} patient portal`;
   }
+
+  const privacyPolicyUrl = safeHttpUrl(process.env.PRIVACY_POLICY_URL);
+  const termsUrl = safeHttpUrl(process.env.TERMS_URL);
+
+  return (
+    <>
+      <p className="text-sm font-semibold">{hospitalName} patient portal</p>
+      <p className="text-carely-primary-soft text-xs leading-relaxed font-normal">
+        {appContent.portal.instanceNote}
+      </p>
+      <p className="text-carely-primary-soft/90 text-xs leading-relaxed font-normal">
+        {appContent.portal.emergencyDisclaimer}
+      </p>
+      {(privacyPolicyUrl || termsUrl) && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs">
+          {privacyPolicyUrl && (
+            <a
+              href={privacyPolicyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary-foreground underline underline-offset-2 hover:opacity-90"
+            >
+              Privacy Policy
+            </a>
+          )}
+          {termsUrl && (
+            <a
+              href={termsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary-foreground underline underline-offset-2 hover:opacity-90"
+            >
+              Terms of Use
+            </a>
+          )}
+        </div>
+      )}
+    </>
+  );
 }
 
 function AuthShell({ artwork, children }: AuthShellProps) {
@@ -74,14 +118,18 @@ function AuthShell({ artwork, children }: AuthShellProps) {
         </div>
 
         <div className="bg-carely-primary-deep/90 max-w-md space-y-1.5 rounded-xl border border-white/10 px-4 py-3.5 sm:px-5 sm:py-4">
-          <p className="text-sm font-semibold">
-            <Suspense fallback={appContent.brand.patientPortal}>
-              <HospitalPortalName />
-            </Suspense>
-          </p>
-          <p className="text-carely-primary-soft text-xs leading-relaxed font-normal">
-            {appContent.portal.instanceNote}
-          </p>
+          <Suspense
+            fallback={
+              <>
+                <p className="text-sm font-semibold">{appContent.brand.patientPortal}</p>
+                <p className="text-carely-primary-soft text-xs leading-relaxed font-normal">
+                  {appContent.portal.instanceNote}
+                </p>
+              </>
+            }
+          >
+            <HospitalInstanceDetails />
+          </Suspense>
         </div>
       </aside>
 
